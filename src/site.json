@@ -1,0 +1,44 @@
+{
+  "name": "Font Fu",
+  "url": "https://fontfu.app",
+  "app_repo": "goranocokoljic/font-manager",
+  "share_image": "/img/share.png",
+  "downloads": {
+    "windows": { "label": "Windows", "file": "FontFu-windows-x64.exe" },
+    "macos": { "label": "macOS", "file": "FontFu-macos.dmg" },
+    "linux": { "label": "Linux", "file": "FontFu-linux-x86_64.AppImage" }
+  },
+  "assets": {
+    "demo": "fontfu-demo.zip",
+    "docs": "fontfu-docs.zip",
+    "licenses": "fontfu-licenses.json"
+  },
+  "pages": {
+    "index.html": {
+      "path": "/",
+      "title": "Font Fu: a free, open-source font manager for Windows, macOS and Linux",
+      "description": "Find fonts by look, language or the shape of a letter, clean up duplicates and activate fonts only when you need them. Free and open source."
+    },
+    "downloads.html": {
+      "path": "/downloads/",
+      "title": "All downloads",
+      "description": "Every installer of the latest Font Fu release for Windows, macOS and Linux, with sizes and SHA-256 checksums."
+    },
+    "licence.html": {
+      "path": "/licence/",
+      "title": "Licence",
+      "description": "Font Fu is free and open source under the MIT and Apache 2.0 licences. The licences of the libraries it uses and of the demo's fonts."
+    },
+    "privacy.html": {
+      "path": "/privacy/",
+      "title": "Privacy",
+      "description": "What the Font Fu website and the Font Fu app collect about you: as close to nothing as we could make it."
+    },
+    "404.html": {
+      "path": "/404.html",
+      "title": "Page not found",
+      "description": "This address does not exist on the Font Fu website.",
+      "noindex": true
+    }
+  }
+}

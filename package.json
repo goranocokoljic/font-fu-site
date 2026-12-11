@@ -1,0 +1,13 @@
+{
+  "name": "fontfu-site",
+  "private": true,
+  "type": "module",
+  "description": "The Font Fu website. Plain HTML and CSS; build.mjs has no dependencies.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "node build.mjs",
+    "build:sample": "node build.mjs --offline sample-release",
+    "serve": "node tools/serve.mjs",
+    "test": "node --test"
+  }
+}

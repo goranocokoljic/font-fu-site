@@ -1,0 +1,389 @@
+#!/usr/bin/env node
+// Builds the Font Fu website into dist/. No dependencies: Node 22 and nothing installed.
+//
+//   node build.mjs                      from the latest GitHub release of the app
+//   node build.mjs --offline <folder>   from files on disk (see sample-release/)
+//
+// What comes from the release and is never committed here: the demo (fontfu-demo.zip),
+// the docs (fontfu-docs.zip), the list of libraries (fontfu-licenses.json), the version,
+// the date and the list of downloads. Everything else is in src/.
+// The build stops with one sentence when something is missing. It never writes a site
+// without a demo or with an empty version.
+
+import { createHash } from 'node:crypto';
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
+
+const ROOT = dirname(fileURLToPath(import.meta.url));
+const SRC = join(ROOT, 'src');
+const DIST = join(ROOT, 'dist');
+const MAX_FILE = 25 * 1024 * 1024; // Cloudflare's limit for one static file
+
+export class BuildError extends Error {}
+const fail = (msg) => {
+  throw new BuildError(msg);
+};
+
+// ---------------------------------------------------------------- small helpers
+
+export const esc = (s) =>
+  String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+export function fill(template, values) {
+  return template.replace(/\{\{([a-z_.]+)\}\}/g, (all, key) => {
+    if (!(key in values)) fail(`The page uses {{${key}}}, and the build has no value for it.`);
+    return values[key];
+  });
+}
+
+export function formatDate(iso) {
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+export function formatSize(bytes) {
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** `SHA256SUMS`: one "<hash>  <name>" per line. */
+export function parseSums(text) {
+  const sums = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const m = /^([0-9a-f]{64})\s+\*?(.+)$/i.exec(line.trim());
+    if (m) sums.set(m[2].trim(), m[1].toLowerCase());
+  }
+  return sums;
+}
+
+/** A zip's files, by name. Stored and deflated entries only; no zip64, no encryption. */
+export function readZip(buf) {
+  let end = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) fail('A zip from the release cannot be read (no end record).');
+  const count = buf.readUInt16LE(end + 10);
+  let at = buf.readUInt32LE(end + 16);
+  if (count === 0xffff || at === 0xffffffff) fail('A zip from the release is in zip64 format, which this build does not read.');
+  const files = new Map();
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(at) !== 0x02014b50) fail('A zip from the release cannot be read (bad entry).');
+    const method = buf.readUInt16LE(at + 10);
+    const packed = buf.readUInt32LE(at + 20);
+    const nameLen = buf.readUInt16LE(at + 28);
+    const extraLen = buf.readUInt16LE(at + 30);
+    const commentLen = buf.readUInt16LE(at + 32);
+    const local = buf.readUInt32LE(at + 42);
+    const name = buf.toString('utf8', at + 46, at + 46 + nameLen).replaceAll('\\', '/');
+    at += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith('/')) continue;
+    if (name.startsWith('/') || name.split('/').includes('..') || /^[a-z]:/i.test(name)) {
+      fail(`A zip from the release holds a file outside its folder: ${name}`);
+    }
+    const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
+    const data = buf.subarray(start, start + packed);
+    if (method === 0) files.set(name, Buffer.from(data));
+    else if (method === 8) files.set(name, inflateRawSync(data));
+    else fail(`A zip from the release uses a compression this build does not read (${name}).`);
+  }
+  return files;
+}
+
+/** Which system a release file is for, from its name. */
+export function systemOf(name) {
+  if (/windows|\.msi$|\.exe$/i.test(name)) return 'windows';
+  if (/macos|darwin|\.dmg$/i.test(name)) return 'macos';
+  if (/linux|\.appimage$|\.flatpak$|\.deb$|\.rpm$/i.test(name)) return 'linux';
+  return 'other';
+}
+
+/** Files of a release that are not downloads for people. */
+export function isInternal(name, site) {
+  return (
+    /\.sig$|^latest\.json$|^SHA256SUMS$|_licenses\.txt$/i.test(name) ||
+    [site.assets.demo, site.assets.docs, site.assets.licenses].includes(name)
+  );
+}
+
+// ---------------------------------------------------------------- the release
+
+async function loadRelease(site, offline) {
+  if (offline) {
+    const dir = resolve(offline);
+    const meta = JSON.parse(await readFile(join(dir, 'release.json'), 'utf8').catch(() => fail(`${dir} has no release.json.`)));
+    return { meta, get: (name) => readFile(join(dir, name)).catch(() => null) };
+  }
+  const headers = { 'User-Agent': 'fontfu-site-build', Accept: 'application/vnd.github+json' };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  const res = await fetch(`https://api.github.com/repos/${site.app_repo}/releases/latest`, { headers });
+  if (res.status === 404) fail(`${site.app_repo} has no published release yet, so there is nothing to build the site from.`);
+  if (!res.ok) fail(`GitHub answered ${res.status} for the latest release of ${site.app_repo}.`);
+  const meta = await res.json();
+  const get = async (name) => {
+    const asset = meta.assets.find((a) => a.name === name);
+    if (!asset) return null;
+    const file = await fetch(asset.browser_download_url, { headers: { 'User-Agent': headers['User-Agent'] } });
+    if (!file.ok) fail(`GitHub answered ${file.status} for ${name}.`);
+    return Buffer.from(await file.arrayBuffer());
+  };
+  return { meta, get };
+}
+
+async function need(release, sums, name) {
+  const data = await release.get(name);
+  if (!data) fail(`The latest release has no ${name}, so the site was not built.`);
+  const want = sums.get(name);
+  if (!want) fail(`SHA256SUMS of the latest release does not list ${name}.`);
+  const have = createHash('sha256').update(data).digest('hex');
+  if (have !== want) fail(`${name} does not match its SHA-256 in SHA256SUMS.`);
+  return data;
+}
+
+// ---------------------------------------------------------------- pages
+
+const ICON =
+  '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10"/><path d="M5.5 9 10 13.5 14.5 9"/><path d="M4 16.5h12"/></svg>';
+
+function downloadButtons(site) {
+  const base = `https://github.com/${site.app_repo}/releases/latest/download/`;
+  const links = Object.entries(site.downloads)
+    .map(
+      ([os, d]) =>
+        `<a class="btn btn--outline" data-os="${os}" href="${base}${encodeURIComponent(d.file)}" aria-label="Download Font Fu for ${esc(d.label)}">${ICON}<span><span class="btn__long">Download for </span>${esc(d.label)}</span></a>`,
+    )
+    .join('\n');
+  return `<div class="downloads" data-downloads>\n${links}\n</div>`;
+}
+
+function headOf(site, page, extra = '') {
+  const url = site.url + page.path;
+  const image = site.url + (page.image ?? site.share_image);
+  const title = page.path === '/' ? page.title : `${page.title} · ${site.name}`;
+  if (!page.title || !page.description) fail(`The page ${page.path} has no title or no description in site.json.`);
+  if (page.description.length > 160) fail(`The description of ${page.path} is longer than 160 characters.`);
+  return [
+    `<title>${esc(title)}</title>`,
+    `<meta name="description" content="${esc(page.description)}">`,
+    page.noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${url}">`,
+    `<meta property="og:type" content="website">`,
+    `<meta property="og:site_name" content="${esc(site.name)}">`,
+    `<meta property="og:title" content="${esc(title)}">`,
+    `<meta property="og:description" content="${esc(page.description)}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${image}">`,
+    `<meta property="og:image:width" content="1200">`,
+    `<meta property="og:image:height" content="630">`,
+    `<meta name="twitter:card" content="summary_large_image">`,
+    extra,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function softwareJsonLd(site, version, published) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: site.name,
+    description: site.pages['index.html'].description,
+    url: site.url + '/',
+    applicationCategory: 'DesignApplication',
+    operatingSystem: 'Windows, macOS, Linux',
+    softwareVersion: version,
+    datePublished: published.slice(0, 10),
+    downloadUrl: site.url + '/downloads/',
+    license: 'https://spdx.org/licenses/MIT.html',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
+}
+
+function downloadsPage(site, meta, sums) {
+  const groups = { windows: [], macos: [], linux: [], other: [] };
+  const fixed = new Set(Object.values(site.downloads).map((d) => d.file));
+  for (const a of meta.assets) {
+    if (isInternal(a.name, site) || fixed.has(a.name)) continue;
+    groups[systemOf(a.name)].push(a);
+  }
+  const titles = { windows: 'Windows', macos: 'macOS', linux: 'Linux', other: 'Plug-ins and other files' };
+  let html = '';
+  for (const [key, list] of Object.entries(groups)) {
+    if (!list.length) continue;
+    const rows = list
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(
+        (a) =>
+          `<tr><td><a href="${esc(a.browser_download_url)}">${esc(a.name)}</a><div class="hash">SHA-256 ${esc(sums.get(a.name) ?? 'not listed')}</div></td><td>${formatSize(a.size)}</td></tr>`,
+      )
+      .join('\n');
+    html += `<h2>${titles[key]}</h2>\n<div class="table-box"><table><thead><tr><th>File</th><th>Size</th></tr></thead><tbody>\n${rows}\n</tbody></table></div>\n`;
+  }
+  return html;
+}
+
+function licencePage(own, libraries, demoFonts) {
+  const item = (name, note, text) =>
+    `<details data-name="${esc(name.toLowerCase())}"><summary>${esc(name)}<small>${esc(note)}</small></summary><pre>${esc(text)}</pre></details>`;
+  const libs = libraries
+    .map((l) => item(`${l.name}${l.version ? ` ${l.version}` : ''}`, l.license ?? l.licence ?? '', l.text ?? ''))
+    .join('\n');
+  const fonts = demoFonts.map((f) => item(f.family, f.licence ?? f.license ?? '', f.text ?? '')).join('\n');
+  return { own_mit: esc(own.mit), own_apache: esc(own.apache), libraries: libs, library_count: String(libraries.length), demo_fonts: fonts };
+}
+
+function docsPages(site, docs, version) {
+  const index = JSON.parse(docs.get('docs.json')?.toString('utf8') ?? fail('fontfu-docs.zip has no docs.json.'));
+  const pages = index.pages;
+  if (!pages?.length) fail('docs.json of fontfu-docs.zip lists no pages.');
+  const path = (p, i) => (i === 0 ? '/docs/' : `/docs/${p.slug}/`);
+  return pages.map((p, i) => {
+    const body = docs.get(p.file)?.toString('utf8') ?? fail(`fontfu-docs.zip has no ${p.file}, which docs.json lists.`);
+    const nav = pages
+      .map((q, j) => `<a href="${path(q, j)}"${j === i ? ' aria-current="page"' : ''}>${esc(q.title)}</a>`)
+      .join('\n');
+    const prev = i > 0 ? `<a href="${path(pages[i - 1], i - 1)}">← ${esc(pages[i - 1].title)}</a>` : '<span></span>';
+    const next = i < pages.length - 1 ? `<a href="${path(pages[i + 1], i + 1)}">${esc(pages[i + 1].title)} →</a>` : '<span></span>';
+    const content = `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n${nav}\n</nav><article class="docs__body">\n${body}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`;
+    return {
+      path: path(p, i),
+      title: p.title,
+      description: p.description ?? `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
+      content,
+    };
+  });
+}
+
+// ---------------------------------------------------------------- checks
+
+async function walk(dir, base = dir, out = []) {
+  for (const e of await readdir(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) await walk(p, base, out);
+    else out.push(p.slice(base.length).replaceAll('\\', '/'));
+  }
+  return out;
+}
+
+/** Links inside the site that lead nowhere. `pages` maps a path to its HTML. */
+export function deadLinks(pages, files) {
+  const has = (p) => files.has(p) || files.has(`${p.replace(/\/$/, '')}/index.html`) || files.has(`${p}index.html`);
+  const dead = [];
+  for (const [page, html] of pages) {
+    for (const m of html.matchAll(/(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/g)) {
+      const target = decodeURIComponent(m[1]);
+      if (target !== '/' && !has(target)) dead.push(`${page} → ${target}`);
+    }
+  }
+  return dead;
+}
+
+// ---------------------------------------------------------------- the build
+
+export async function build({ offline } = {}) {
+  const site = JSON.parse(await readFile(join(SRC, 'site.json'), 'utf8'));
+  const release = await loadRelease(site, offline);
+  const { meta } = release;
+  const version = String(meta.tag_name ?? '').replace(/^v/, '');
+  if (!version) fail('The latest release has no version (tag name).');
+  const published = meta.published_at ?? fail('The latest release has no date.');
+
+  const sumsFile = await release.get('SHA256SUMS');
+  if (!sumsFile) fail('The latest release has no SHA256SUMS, so its files cannot be checked.');
+  const sums = parseSums(sumsFile.toString('utf8'));
+  for (const d of Object.values(site.downloads)) {
+    if (!meta.assets.some((a) => a.name === d.file)) fail(`The latest release has no ${d.file}, which the download buttons point at.`);
+  }
+  const demo = readZip(await need(release, sums, site.assets.demo));
+  const docs = readZip(await need(release, sums, site.assets.docs));
+  const libraries = JSON.parse((await need(release, sums, site.assets.licenses)).toString('utf8'));
+  if (!demo.has('index.html')) fail(`${site.assets.demo} has no index.html.`);
+  const own = {
+    mit: (await readFile(join(SRC, 'legal', 'LICENSE-MIT'), 'utf8')).trim(),
+    apache: (await readFile(join(SRC, 'legal', 'LICENSE-APACHE'), 'utf8')).trim(),
+  };
+  const demoFonts = demo.has('licenses.json') ? JSON.parse(demo.get('licenses.json').toString('utf8')) : [];
+
+  await rm(DIST, { recursive: true, force: true });
+  await mkdir(DIST, { recursive: true });
+  for (const dir of ['css', 'js', 'img', 'fonts']) await cp(join(SRC, dir), join(DIST, dir), { recursive: true });
+  await cp(join(SRC, 'root'), DIST, { recursive: true }); // favicon, icons, manifest: served from /
+  for (const [name, data] of demo) {
+    const to = join(DIST, 'demo', name);
+    await mkdir(dirname(to), { recursive: true });
+    await writeFile(to, data);
+  }
+
+  const layout = await readFile(join(SRC, '_layout.html'), 'utf8');
+  const repoUrl = `https://github.com/${site.app_repo}`;
+  const shared = {
+    version: esc(version),
+    date: formatDate(published),
+    repo_url: repoUrl,
+    release_url: esc(meta.html_url ?? `${repoUrl}/releases/latest`),
+    releases_url: `${repoUrl}/releases`,
+    downloads: downloadButtons(site),
+    download_list: downloadsPage(site, meta, sums),
+    year: String(new Date(published).getUTCFullYear()),
+    ...licencePage(own, libraries, demoFonts),
+  };
+
+  const out = new Map(); // path of the page → its HTML
+  const lastmod = new Map();
+  const emit = (page, content, extraHead = '') => {
+    const html = fill(layout, { ...shared, head: headOf(site, page, extraHead), content, body_class: page.path === '/' ? 'home' : 'inner' });
+    out.set(page.path, html);
+  };
+  for (const [file, page] of Object.entries(site.pages)) {
+    const content = fill(await readFile(join(SRC, file), 'utf8'), shared);
+    emit(page, content, file === 'index.html' ? softwareJsonLd(site, version, published) : '');
+    lastmod.set(page.path, (await stat(join(SRC, file))).mtime.toISOString().slice(0, 10));
+  }
+  for (const page of docsPages(site, docs, version)) {
+    emit(page, page.content);
+    lastmod.set(page.path, published.slice(0, 10));
+  }
+
+  for (const [path, html] of out) {
+    const file = path === '/404.html' ? join(DIST, '404.html') : join(DIST, path, 'index.html');
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, html);
+  }
+
+  const indexed = [...out.keys()].filter((p) => p !== '/404.html' && !Object.values(site.pages).find((x) => x.path === p)?.noindex);
+  const today = published.slice(0, 10);
+  await writeFile(
+    join(DIST, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed
+      .map((p) => `  <url><loc>${site.url}${p}</loc><lastmod>${lastmod.get(p) ?? today}</lastmod></url>`)
+      .join('\n')}\n</urlset>\n`,
+  );
+  await writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /demo/\n\nSitemap: ${site.url}/sitemap.xml\n`);
+  await writeFile(join(DIST, '_headers'), '/demo/*\n  X-Robots-Tag: noindex\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n');
+
+  const files = new Set(await walk(DIST));
+  if (!files.has(site.share_image)) fail(`The share image ${site.share_image} is missing (see tools/share.html).`);
+  const dead = deadLinks(out, files);
+  if (dead.length) fail(`Links inside the site that lead nowhere:\n  ${dead.join('\n  ')}`);
+  for (const f of files) {
+    const size = (await stat(join(DIST, f))).size;
+    if (size > MAX_FILE) fail(`${f} is ${formatSize(size)}, over the 25 MB that the host takes for one file.`);
+  }
+  return { version, pages: out.size, files: files.size };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const i = process.argv.indexOf('--offline');
+  try {
+    const r = await build({ offline: i > 0 ? process.argv[i + 1] : undefined });
+    console.log(`Built Font Fu ${r.version}: ${r.pages} pages, ${r.files} files in dist/.`);
+  } catch (e) {
+    if (!(e instanceof BuildError)) throw e;
+    console.error(`Not built. ${e.message}`);
+    process.exit(1);
+  }
+}

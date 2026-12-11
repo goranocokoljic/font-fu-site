@@ -1,0 +1,16 @@
+[
+  {
+    "name": "tauri",
+    "version": "2.0.0",
+    "license": "MIT OR Apache-2.0",
+    "text": "Sample licence text for tauri.",
+    "url": "https://tauri.app"
+  },
+  {
+    "name": "vue",
+    "version": "3.5.0",
+    "license": "MIT",
+    "text": "Sample licence text for vue.",
+    "url": "https://vuejs.org"
+  }
+]

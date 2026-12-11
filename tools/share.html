@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- The picture shown when a link to the site is shared (1200 × 630).
+     To make it again after a change:
+       chrome --headless --hide-scrollbars --window-size=1200,630 --screenshot=src/img/share.png tools/share.html -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Font Fu share image</title>
+<style>
+  @font-face { font-family: Inter; src: url(../src/fonts/inter.woff2); font-weight: 400 600; }
+  @font-face { font-family: "Space Grotesk"; src: url(../src/fonts/space-grotesk.woff2); font-weight: 500 700; }
+  @font-face { font-family: Newsreader; src: url(../src/fonts/newsreader-italic.woff2); font-style: italic; font-weight: 400 500; }
+  body { margin: 0; width: 1200px; height: 630px; display: flex; font-family: Inter, sans-serif; color: #17151a; background: #fff; overflow: hidden; }
+  .text { flex: 1; padding: 64px 0 64px 72px; display: flex; flex-direction: column; justify-content: space-between; }
+  .text img { height: 56px; width: auto; align-self: flex-start; }
+  h1 { margin: 0 0 22px; font: 600 96px/0.98 "Space Grotesk", sans-serif; letter-spacing: -0.04em; }
+  h1 em { font: italic 500 1em Newsreader, serif; letter-spacing: -0.01em; color: #ab4b96; }
+  p { margin: 0; font-size: 30px; line-height: 1.35; color: #5e5963; max-width: 20em; }
+  .url { font-size: 24px; font-weight: 600; color: #8e3a7e; }
+  .side { flex: 0 0 380px; display: grid; place-items: center; background: #f6eef4; }
+  .side img { width: 240px; height: 240px; }
+</style>
+<div class="text">
+  <img src="../src/img/fontfu-lockup.svg" alt="">
+  <div><h1>Your fonts, <em>mastered.</em></h1><p>A free, open-source font manager for Windows, macOS and Linux.</p></div>
+  <div class="url">fontfu.app</div>
+</div>
+<div class="side"><img src="../src/img/fontfu-icon.svg" alt=""></div>
+</html>

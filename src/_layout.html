@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{head}}
+<link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
+<meta name="theme-color" content="#ab4b96">
+<script src="/js/site.js" defer></script>
+</head>
+<body class="{{body_class}}">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="wrap site-head">
+  <a class="site-head__logo" href="/"><img src="/img/fontfu-lockup.svg" alt="Font Fu, home" width="133" height="34"></a>
+  <nav class="site-nav" aria-label="Main">
+    <a href="/#features">Features</a>
+    <a href="/#free">Free, really</a>
+    <a href="/docs/">Docs</a>
+    <a href="{{repo_url}}">GitHub</a>
+    <a class="btn btn--solid" href="/#download">Download</a>
+  </nav>
+</header>
+<main id="main">
+{{content}}
+</main>
+<footer class="site-foot">
+  <div class="wrap site-foot__in">
+    <img src="/img/fontfu-lockup.svg" alt="Font Fu" width="102" height="26">
+    <nav aria-label="Footer">
+      <a href="/docs/">Docs</a>
+      <a href="/downloads/">All downloads</a>
+      <a href="{{repo_url}}">GitHub</a>
+      <a href="/licence/">Licence</a>
+      <a href="/privacy/">Privacy</a>
+    </nav>
+    <small>Free and open source, under the MIT and Apache 2.0 licences.</small>
+  </div>
+</footer>
+</body>
+</html>

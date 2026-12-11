@@ -1,0 +1,7 @@
+# One line ending everywhere, so that the checksums of sample-release/ hold on Windows too.
+* text=auto eol=lf
+sample-release/** -text
+*.woff2 binary
+*.png binary
+*.ico binary
+*.zip binary

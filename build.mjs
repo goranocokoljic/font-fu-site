@@ -3,6 +3,8 @@
 //
 //   node build.mjs                      from the latest GitHub release of the app
 //   node build.mjs --offline <folder>   from files on disk (see sample-release/)
+//   node build.mjs … --docs <folder>    the docs from a folder, not from the release:
+//                                       what build-web.mjs of the app repository writes
 //
 // What comes from the release and is never committed here: the demo (fontfu-demo.zip),
 // the docs (fontfu-docs.zip), the list of libraries (fontfu-licenses.json), the version,
@@ -236,26 +238,68 @@ function licencePage(own, libraries, demoFonts) {
   return { own_mit: esc(own.mit), own_apache: esc(own.apache), libraries: libs, library_count: String(libraries.length), demo_fonts: fonts };
 }
 
-function docsPages(site, docs, version) {
-  const index = JSON.parse(docs.get('docs.json')?.toString('utf8') ?? fail('fontfu-docs.zip has no docs.json.'));
-  const pages = index.pages;
-  if (!pages?.length) fail('docs.json of fontfu-docs.zip lists no pages.');
-  const path = (p, i) => (i === 0 ? '/docs/' : `/docs/${p.slug}/`);
-  return pages.map((p, i) => {
-    const body = docs.get(p.file)?.toString('utf8') ?? fail(`fontfu-docs.zip has no ${p.file}, which docs.json lists.`);
-    const nav = pages
-      .map((q, j) => `<a href="${path(q, j)}"${j === i ? ' aria-current="page"' : ''}>${esc(q.title)}</a>`)
+async function folderFiles(dir) {
+  const files = new Map();
+  for (const name of await walk(dir)) files.set(name.slice(1), await readFile(join(dir, name)));
+  return files;
+}
+
+/**
+ * The docs: a home page at /docs/ and one page at /docs/<slug>/ for every page of
+ * docs.json, which lists `groups` (title, pages) and `pages` (slug, title, description,
+ * file, headings). Written by scripts/docs/build-web.mjs of the app repository.
+ */
+export function docsPages(docs, version) {
+  const index = JSON.parse(docs.get('docs.json')?.toString('utf8') ?? fail('The docs have no docs.json.'));
+  if (!index.pages?.length) fail('docs.json lists no pages.');
+  const bySlug = new Map(index.pages.map((p) => [p.slug, p]));
+  const groups = index.groups?.length ? index.groups : [{ title: 'Docs', pages: index.pages.map((p) => p.slug) }];
+  const order = groups.flatMap((g) => g.pages).map((slug) => bySlug.get(slug) ?? fail(`docs.json has a group with the page ${slug}, which it does not list.`));
+  const url = (p) => `/docs/${p.slug}/`;
+  const nav = (current) =>
+    groups
+      .map((g) => {
+        const links = g.pages
+          .map((slug) => {
+            const p = bySlug.get(slug);
+            if (p !== current) return `<a href="${url(p)}">${esc(p.title)}</a>`;
+            const parts = (p.headings ?? []).map((h) => `<a href="#${esc(h.id)}">${esc(h.text)}</a>`).join('');
+            return `<a href="${url(p)}" aria-current="page">${esc(p.title)}</a>${parts ? `<div class="docs__toc">${parts}</div>` : ''}`;
+          })
+          .join('\n');
+        return `<p class="docs__label">${esc(g.title)}</p>\n${links}`;
+      })
       .join('\n');
-    const prev = i > 0 ? `<a href="${path(pages[i - 1], i - 1)}">← ${esc(pages[i - 1].title)}</a>` : '<span></span>';
-    const next = i < pages.length - 1 ? `<a href="${path(pages[i + 1], i + 1)}">${esc(pages[i + 1].title)} →</a>` : '<span></span>';
-    const content = `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n${nav}\n</nav><article class="docs__body">\n${body}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`;
-    return {
-      path: path(p, i),
+
+  const home = groups
+    .map(
+      (g) =>
+        `<h2>${esc(g.title)}</h2>\n<div class="docs-home">${g.pages
+          .map((slug) => bySlug.get(slug))
+          .map((p) => `<a href="${url(p)}"><b>${esc(p.title)}</b><span>${esc(p.description ?? '')}</span></a>`)
+          .join('\n')}</div>`,
+    )
+    .join('\n');
+  const pages = [
+    {
+      path: '/docs/',
+      title: 'Docs',
+      description: 'How to install Font Fu, set it up and use it: every page of the Font Fu documentation.',
+      content: `<div class="wrap plain"><h1>Docs</h1><p>Everything about Font Fu ${esc(version)}, from the installer to the command line. New here? Start with <a href="${url(order[0])}">${esc(order[0].title)}</a>.</p>\n${home}</div>`,
+    },
+  ];
+  order.forEach((p, i) => {
+    const body = docs.get(p.file)?.toString('utf8') ?? fail(`The docs have no ${p.file}, which docs.json lists.`);
+    const prev = i > 0 ? `<a href="${url(order[i - 1])}">← ${esc(order[i - 1].title)}</a>` : '<span></span>';
+    const next = i < order.length - 1 ? `<a href="${url(order[i + 1])}">${esc(order[i + 1].title)} →</a>` : '<span></span>';
+    pages.push({
+      path: url(p),
       title: p.title,
-      description: p.description ?? `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
-      content,
-    };
+      description: p.description || `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
+      content: `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n<a href="/docs/">All docs</a>\n${nav(p)}\n</nav><article class="docs__body">\n${body}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`,
+    });
   });
+  return pages;
 }
 
 // ---------------------------------------------------------------- checks
@@ -284,7 +328,7 @@ export function deadLinks(pages, files) {
 
 // ---------------------------------------------------------------- the build
 
-export async function build({ offline } = {}) {
+export async function build({ offline, docs: docsDir } = {}) {
   const site = JSON.parse(await readFile(join(SRC, 'site.json'), 'utf8'));
   const release = await loadRelease(site, offline);
   const { meta } = release;
@@ -299,7 +343,7 @@ export async function build({ offline } = {}) {
     if (!meta.assets.some((a) => a.name === d.file)) fail(`The latest release has no ${d.file}, which the download buttons point at.`);
   }
   const demo = readZip(await need(release, sums, site.assets.demo));
-  const docs = readZip(await need(release, sums, site.assets.docs));
+  const docs = docsDir ? await folderFiles(resolve(docsDir)) : readZip(await need(release, sums, site.assets.docs));
   const libraries = JSON.parse((await need(release, sums, site.assets.licenses)).toString('utf8'));
   if (!demo.has('index.html')) fail(`${site.assets.demo} has no index.html.`);
   const own = {
@@ -343,7 +387,14 @@ export async function build({ offline } = {}) {
     emit(page, content, file === 'index.html' ? softwareJsonLd(site, version, published) : '');
     lastmod.set(page.path, (await stat(join(SRC, file))).mtime.toISOString().slice(0, 10));
   }
-  for (const page of docsPages(site, docs, version)) {
+  // The pictures of the docs (`img/…` in the docs folder or zip) are served from /docs/img/.
+  for (const [name, data] of docs) {
+    if (!name.startsWith('img/')) continue;
+    const to = join(DIST, 'docs', name);
+    await mkdir(dirname(to), { recursive: true });
+    await writeFile(to, data);
+  }
+  for (const page of docsPages(docs, version)) {
     emit(page, page.content);
     lastmod.set(page.path, published.slice(0, 10));
   }
@@ -377,9 +428,12 @@ export async function build({ offline } = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const i = process.argv.indexOf('--offline');
+  const arg = (name) => {
+    const at = process.argv.indexOf(name);
+    return at > 0 ? process.argv[at + 1] : undefined;
+  };
   try {
-    const r = await build({ offline: i > 0 ? process.argv[i + 1] : undefined });
+    const r = await build({ offline: arg('--offline'), docs: arg('--docs') });
     console.log(`Built Font Fu ${r.version}: ${r.pages} pages, ${r.files} files in dist/.`);
   } catch (e) {
     if (!(e instanceof BuildError)) throw e;

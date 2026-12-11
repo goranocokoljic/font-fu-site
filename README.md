@@ -28,7 +28,7 @@ Edit the page in `src/` and push. The pages:
 | `src/licence.html` | `/licence/` |
 | `src/privacy.html` | `/privacy/` |
 | `src/404.html` | any address that does not exist |
-| (from the release) | `/docs/…`, `/demo/` |
+| (from the release) | `/docs/` and `/docs/<page>/`, `/demo/` |
 
 Each page file holds only what is between the header and the footer; those are in
 `src/_layout.html`. Titles and descriptions for search engines and shared links are in
@@ -47,6 +47,23 @@ node --test                               # the tests
 node build.mjs                            # build from the real latest release (needs one)
 ```
 
+## Work on the docs
+
+The docs are written in the app repository, in `docs/user/*.md` (the same pages feed the
+Help menu of the app). To see them on the site before a release, with the app repository
+beside this one:
+
+```
+node ../font-manager/scripts/docs/build-web.mjs --out .docs
+node build.mjs --offline sample-release --docs .docs
+node tools/serve.mjs
+```
+
+`--docs <folder>` takes the docs from that folder in place of the release's zip. Pictures
+in its `img/` folder are served from `/docs/img/`. The
+groups and their order are `WEB_GROUPS` in `scripts/docs/build-web.mjs` of the app
+repository. `.docs/` is not committed.
+
 ## What the build checks
 
 It stops, with one sentence, when: the release has no version, a download file the
@@ -60,7 +77,7 @@ is over 25 MB (the host's limit for one file).
 |------|----------------------------|
 | `FontFu-windows-x64.exe`, `FontFu-macos.dmg`, `FontFu-linux-x86_64.AppImage` | the three buttons link to `…/releases/latest/download/<name>` |
 | `fontfu-demo.zip` | unpacked to `/demo/`; needs `index.html`; `licenses.json` (`family`, `licence`, `text`) feeds the licence page |
-| `fontfu-docs.zip` | `docs.json` (`pages`: `slug`, `title`, `file`, optional `description`) and one HTML fragment per page |
+| `fontfu-docs.zip` | what `build-web.mjs` writes: `docs.json` (`groups`: `title`, `pages`; `pages`: `slug`, `title`, `description`, `file`, `headings`) and one HTML fragment per page |
 | `fontfu-licenses.json` | a list of `name`, `version`, `license`, `text` |
 | `SHA256SUMS` | every file above is checked against it |
 

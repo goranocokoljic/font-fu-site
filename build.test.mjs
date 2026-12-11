@@ -11,7 +11,7 @@ const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^
 test('a zip of the release is read: names and contents', async () => {
   const files = readZip(await readFile(join(SAMPLE, 'fontfu-docs.zip')));
   assert.ok(files.has('docs.json'));
-  assert.equal(JSON.parse(files.get('docs.json').toString()).pages[0].slug, 'getting-started');
+  assert.equal(JSON.parse(files.get('docs.json').toString()).pages[0].slug, 'install');
 });
 
 test('SHA256SUMS lines become a name → hash map', () => {
@@ -51,9 +51,32 @@ test('the sample release builds a whole site', async () => {
   assert.match(home, /MCP server \(Model Context Protocol\)/);
   const map = await readFile(new URL('sitemap.xml', dist), 'utf8');
   assert.match(map, /fontfu\.app\/docs\/activation\//);
+  assert.match(map, /fontfu\.app\/docs\/<\/loc>/);
+  const doc = await readFile(new URL('docs/install/index.html', dist), 'utf8');
+  assert.match(doc, /<p class="docs__label">Start<\/p>/);
+  assert.match(doc, /aria-current="page">Install Font Fu<\/a><div class="docs__toc"><a href="#windows">Windows<\/a>/);
+  assert.match(await readFile(new URL('docs/index.html', dist), 'utf8'), /<h2>Using fonts<\/h2>/);
   assert.doesNotMatch(map, /404|\/demo\//);
   assert.match(await readFile(new URL('robots.txt', dist), 'utf8'), /Disallow: \/demo\//);
   assert.match(await readFile(new URL('downloads/index.html', dist), 'utf8'), /font-fu_1\.0\.0_linux_x86_64\.flatpak/);
+});
+
+test('the docs can come from a folder in place of the release', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fontfu-docs-'));
+  try {
+    const { writeFile } = await import('node:fs/promises');
+    await writeFile(join(dir, 'docs.json'), JSON.stringify({ pages: [{ slug: 'only', title: 'Only page', file: 'only.html' }] }));
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(join(dir, 'img'));
+    await writeFile(join(dir, 'img', 'one.webp'), 'picture');
+    await writeFile(join(dir, 'only.html'), '<h1>Only page</h1><p>From a folder.</p><figure><img src="/docs/img/one.webp" alt="One"></figure>');
+    const r = await build({ offline: SAMPLE, docs: dir });
+    assert.equal(r.version, '1.0.0');
+    assert.match(await readFile(new URL('./dist/docs/only/index.html', import.meta.url), 'utf8'), /From a folder\./);
+    assert.equal(await readFile(new URL('./dist/docs/img/one.webp', import.meta.url), 'utf8'), 'picture');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a release without the demo is not built', async () => {

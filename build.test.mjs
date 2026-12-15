@@ -50,6 +50,12 @@ test('the sample release builds a whole site', async () => {
   assert.match(home, /releases\/latest\/download\/FontFu-windows-x64\.exe/);
   assert.match(home, /"@type":"SoftwareApplication"/);
   assert.match(home, /<link rel="canonical" href="https:\/\/fontfu\.app\/">/);
+  // The words people search for are in the text, not only in the pictures (aria-hidden).
+  const words = home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<div class="(?:row__vis|card app|panel|mini)[^>]*aria-hidden="true">[\s\S]*?(?=<h3>|<button|<a |<\/section>)/g, ' ').replace(/<[^>]+>/g, '').toLowerCase();
+  assert.ok(!words.includes('sphinx of black quartz'), 'the pictures are left out');
+  for (const w of ['font manager', 'windows', 'macos', 'linux', 'free', 'open source', 'activate fonts', 'duplicates', 'google fonts', 'language support', 'variable fonts', 'command line', 'mcp server (model context protocol)']) {
+    assert.ok(words.includes(w), `the home page does not say "${w}"`);
+  }
   // The demo's start is a link, so it works without scripts; the script needs the other two.
   assert.match(home, /<a [^>]*href="\/demo\/" data-demo-start>/);
   assert.match(home, /<button type="button" data-demo-leave>Back to the page<\/button>/);

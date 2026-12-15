@@ -84,7 +84,7 @@ Needs: S1; the docs zip and the licences file (E64.6).
 Needs: S2 and S4.
 
 - [x] every page has a title and a description of its own, written by hand in one file, a canonical address, `lang`, and one h1; the home page's are 'Font Fu: a free, open-source font manager for Windows, macOS and Linux' and a description of at most 155 characters
-- [ ] the words people search for are on the page as text, not only in pictures: font manager, Windows, macOS, Linux, free, open source, activate fonts, duplicates, Google Fonts, language support, variable fonts, command line, and 'MCP server (Model Context Protocol)' in the section for AI assistants
+- [x] the words people search for are on the page as text, not only in pictures: font manager, Windows, macOS, Linux, free, open source, activate fonts, duplicates, Google Fonts, language support, variable fonts, command line, and 'MCP server (Model Context Protocol)' in the section for AI assistants
 - [x] Open Graph and Twitter card tags on every page with the share image of the canvas (1200 × 630, PNG under 300 KB, made by a script from one HTML file so that it can be made again); the docs pages share one image with the page's title on it
 - [ ] structured data on the home page: `SoftwareApplication` with the name, the three systems, the category, price 0, the version and the release date written by build.mjs, the download address and the licence; it passes Google's rich results test
 - [x] the icons from docs/brand: favicon.svg, a 32 px .ico, the 180 px touch icon and a web manifest with 192 and 512 px; the small sizes use the heavier ff

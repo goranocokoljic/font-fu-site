@@ -53,7 +53,7 @@ Needs: S1; the fixed download addresses (E64.2).
 Needs: S2; the demo zip (E64.5).
 
 - [x] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click loads `/demo/` in an iframe of the same origin in that frame; nothing of the demo is requested before the click
-- [ ] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
+- [x] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
 - [x] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
 - [ ] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo

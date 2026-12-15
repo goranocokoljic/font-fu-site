@@ -93,9 +93,16 @@ h1, h2, h3, p { margin: 0; }
 .demo__tools { display: none; justify-content: center; gap: 20px; font-size: 14px; }
 .demo__tools button { padding: 0; border: 0; background: none; font: inherit; color: var(--purple-text); text-decoration: underline; cursor: pointer; }
 .demo__tools button:hover { color: var(--purple-ink); }
-.demo.is-live .demo__tools { display: flex; }
+.demo.is-live .demo__tools { display: flex; visibility: visible; }
 .demo.is-live .demo__poster, .demo.is-live .demo__start { display: none; }
 .no-demo .demo__start, .no-demo .demo__bar { display: none; }
+/* Where the demo can start, the picture has the demo's shape and the line under it has its
+   place already, so that the page does not move at the start. */
+@media (min-width: 900px) {
+  .demo__frame { aspect-ratio: 16 / 10; }
+  .demo__poster { position: absolute; inset: 0; }
+  .demo__tools { display: flex; visibility: hidden; }
+}
 @media (max-width: 899px), (hover: none) { .demo__start, .demo__bar span:last-child { display: none; } }
 
 /* ---------- sections */

@@ -1,77 +1,77 @@
 {
   "tag_name": "v1.0.0",
   "published_at": "2026-12-11T12:00:00Z",
-  "html_url": "https://github.com/goranocokoljic/font-manager/releases/tag/v1.0.0",
+  "html_url": "https://github.com/goranocokoljic/font-fu/releases/tag/v1.0.0",
   "assets": [
     {
       "name": "FontFu-windows-x64.exe",
       "size": 36,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/FontFu-windows-x64.exe"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/FontFu-windows-x64.exe"
     },
     {
       "name": "FontFu-macos.dmg",
       "size": 30,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/FontFu-macos.dmg"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/FontFu-macos.dmg"
     },
     {
       "name": "FontFu-linux-x86_64.AppImage",
       "size": 42,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/FontFu-linux-x86_64.AppImage"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/FontFu-linux-x86_64.AppImage"
     },
     {
       "name": "font-fu_1.0.0_windows_x64.exe",
       "size": 43,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.exe"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.exe"
     },
     {
       "name": "font-fu_1.0.0_windows_x64.msi",
       "size": 43,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.msi"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.msi"
     },
     {
       "name": "font-fu_1.0.0_macos_aarch64.dmg",
       "size": 45,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_macos_aarch64.dmg"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_macos_aarch64.dmg"
     },
     {
       "name": "font-fu_1.0.0_linux_x86_64.AppImage",
       "size": 49,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_linux_x86_64.AppImage"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_linux_x86_64.AppImage"
     },
     {
       "name": "font-fu_1.0.0_linux_x86_64.flatpak",
       "size": 48,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_linux_x86_64.flatpak"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_linux_x86_64.flatpak"
     },
     {
       "name": "font-fu_1.0.0_windows_x64.exe.sig",
       "size": 47,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.exe.sig"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/font-fu_1.0.0_windows_x64.exe.sig"
     },
     {
       "name": "latest.json",
       "size": 25,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/latest.json"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/latest.json"
     },
     {
       "name": "fontfu-demo.zip",
       "size": 552,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/fontfu-demo.zip"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/fontfu-demo.zip"
     },
     {
       "name": "fontfu-docs.zip",
       "size": 1015,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/fontfu-docs.zip"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/fontfu-docs.zip"
     },
     {
       "name": "fontfu-licenses.json",
       "size": 318,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/fontfu-licenses.json"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/fontfu-licenses.json"
     },
     {
       "name": "SHA256SUMS",
       "size": 1189,
-      "browser_download_url": "https://github.com/goranocokoljic/font-manager/releases/download/v1.0.0/SHA256SUMS"
+      "browser_download_url": "https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/SHA256SUMS"
     }
   ]
 }

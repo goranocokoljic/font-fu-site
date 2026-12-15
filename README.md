@@ -54,7 +54,7 @@ Help menu of the app). To see them on the site before a release, with the app re
 beside this one:
 
 ```
-node ../font-manager/scripts/docs/build-web.mjs --out .docs
+node ../font-fu/scripts/docs/build-web.mjs --out .docs
 node build.mjs --offline sample-release --docs .docs
 node tools/serve.mjs
 ```

@@ -4,7 +4,7 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BuildError, build, deadLinks, fill, markdown, parseSums, readZip, systemOf } from './build.mjs';
+import { BuildError, build, deadLinks, fill, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
@@ -54,7 +54,13 @@ test('the sample release builds a whole site', async () => {
   assert.match(map, /fontfu\.app\/docs\/<\/loc>/);
   const doc = await readFile(new URL('docs/install/index.html', dist), 'utf8');
   assert.match(doc, /<p class="docs__label">Start<\/p>/);
-  assert.match(doc, /aria-current="page">Install Font Fu<\/a><div class="docs__toc"><a href="#windows">Windows<\/a>/);
+  assert.match(doc, /aria-current="page">Install Font Fu<\/a>/);
+  assert.match(doc, /<\/h1>\n<nav class="docs__toc"[^>]*><p id="on-this-page">On this page<\/p>\n<ul>\n<li><a href="#windows">Windows<\/a><\/li>\n<\/ul><\/nav>/);
+  // docs.json lists no headings for this page: they are read from its HTML, h2 only.
+  const start = await readFile(new URL('docs/first-start/index.html', dist), 'utf8');
+  assert.match(start, /<li><a href="#your-fonts">Where are your fonts\?<\/a><\/li>\n<li><a href="#catalogs-the-fm-command">Catalogs &amp; the fm command<\/a><\/li>\n<\/ul>/);
+  assert.match(start, /<h2 id="catalogs-the-fm-command">Catalogs &amp; the <code>fm<\/code> command<\/h2>/);
+  assert.doesNotMatch(await readFile(new URL('docs/activation/index.html', dist), 'utf8'), /On this page/);
   assert.match(await readFile(new URL('docs/index.html', dist), 'utf8'), /<h2>Using fonts<\/h2>/);
   const privacy = await readFile(new URL('privacy/index.html', dist), 'utf8');
   assert.match(privacy, /<h2>Font Fu privacy policy<\/h2>/);
@@ -82,6 +88,12 @@ test('the docs can come from a folder in place of the release', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test('headings without an id get one that the page does not use yet', () => {
+  const { html, headings } = pageHeadings('<h1 id="linux">Linux</h1><h2>Linux</h2><h2 class="x">Linux</h2>');
+  assert.deepEqual(headings.map((h) => h.id), ['linux-2', 'linux-3']);
+  assert.match(html, /<h2 id="linux-3" class="x">/);
 });
 
 test('a release without the demo is not built', async () => {

@@ -62,6 +62,9 @@ node build.mjs --offline sample-release --docs .docs
 node tools/serve.mjs
 ```
 
+'On this page' lists the `headings` of `docs.json`; for a page without them it lists the h2
+headings found in the page.
+
 `--docs <folder>` takes the docs from that folder in place of the release's zip. Pictures
 in its `img/` folder are served from `/docs/img/`. The
 groups and their order are `WEB_GROUPS` in `scripts/docs/build-web.mjs` of the app

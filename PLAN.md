@@ -62,7 +62,7 @@ Needs: S2; the demo zip (E64.5).
 
 Needs: S1; the docs zip and the licences file (E64.6).
 
-- [ ] `/docs/`: the pages of `fontfu-docs.zip` in the site's shell, with the list of pages at the side from `docs.json`, 'on this page' from the headings, previous and next, and a line that says which version they describe. Each page has its own address, title and description
+- [x] `/docs/`: the pages of `fontfu-docs.zip` in the site's shell, with the list of pages at the side from `docs.json`, 'on this page' from the headings, previous and next, and a line that says which version they describe. Each page has its own address, title and description
 - [x] `/licence/` in three parts: Font Fu's own licence (MIT or Apache-2.0, both texts); the libraries in the app from `fontfu-licenses.json`, with a field that filters them by name; the fonts of the demo from the demo's `licenses.json`, each with its licence text
 - [x] /privacy/ in two parts, one page, plain words, a date. The site's part is written here: what the site collects (nothing by itself; the host's request logs) and that downloads come from GitHub. The app's part is not written a second time: build.mjs takes PRIVACY.md from the app repository at the tag of the release it builds from and shows its text, with the version it belongs to and a link to the file on GitHub (https://github.com/goranocokoljic/font-fu/blob/main/PRIVACY.md). With --offline the file comes from the folder; a missing PRIVACY.md fails the build like a missing asset.
 - [x] a 404 page in the site's shell with a way home; old addresses are not needed, the site is new

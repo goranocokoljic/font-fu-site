@@ -327,6 +327,41 @@ async function folderFiles(dir) {
 }
 
 /**
+ * The h2 headings of a docs page: those docs.json lists, otherwise those in the page's
+ * HTML. A heading without an id gets one, so that the list can link to it.
+ */
+export function pageHeadings(html, listed) {
+  if (listed?.length) return { html, headings: listed };
+  const used = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  const headings = [];
+  const out = html.replace(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g, (all, attrs, inner) => {
+    // The text stays as HTML text (&amp; and the like), without tags.
+    const label = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    let id = /\sid="([^"]+)"/.exec(attrs)?.[1];
+    const found = id !== undefined;
+    if (!found) {
+      const slug = label.replace(/&[a-z0-9#]+;/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'part';
+      id = slug;
+      for (let n = 2; used.has(id); n++) id = `${slug}-${n}`;
+      used.add(id);
+    }
+    headings.push({ id, html: label });
+    return found ? all : `<h2 id="${id}"${attrs}>${inner}</h2>`;
+  });
+  return { html: out, headings };
+}
+
+/** 'On this page', put right under the h1 of the page. */
+function withContents(html, listed) {
+  const page = pageHeadings(html, listed);
+  if (!page.headings.length) return page.html;
+  const links = page.headings.map((h) => `<li><a href="#${esc(h.id)}">${h.html ?? esc(h.text)}</a></li>`).join('\n');
+  const toc = `<nav class="docs__toc" aria-labelledby="on-this-page"><p id="on-this-page">On this page</p>\n<ul>\n${links}\n</ul></nav>`;
+  const at = page.html.indexOf('</h1>');
+  return at < 0 ? `${toc}\n${page.html}` : `${page.html.slice(0, at + 5)}\n${toc}${page.html.slice(at + 5)}`;
+}
+
+/**
  * The docs: a home page at /docs/ and one page at /docs/<slug>/ for every page of
  * docs.json, which lists `groups` (title, pages) and `pages` (slug, title, description,
  * file, headings). Written by scripts/docs/build-web.mjs of the app repository.
@@ -344,9 +379,7 @@ export function docsPages(docs, version) {
         const links = g.pages
           .map((slug) => {
             const p = bySlug.get(slug);
-            if (p !== current) return `<a href="${url(p)}">${esc(p.title)}</a>`;
-            const parts = (p.headings ?? []).map((h) => `<a href="#${esc(h.id)}">${esc(h.text)}</a>`).join('');
-            return `<a href="${url(p)}" aria-current="page">${esc(p.title)}</a>${parts ? `<div class="docs__toc">${parts}</div>` : ''}`;
+            return `<a href="${url(p)}"${p === current ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
           })
           .join('\n');
         return `<p class="docs__label">${esc(g.title)}</p>\n${links}`;
@@ -378,7 +411,7 @@ export function docsPages(docs, version) {
       path: url(p),
       title: p.title,
       description: p.description || `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
-      content: `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n<a href="/docs/">All docs</a>\n${nav(p)}\n</nav><article class="docs__body">\n${body}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`,
+      content: `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n<a href="/docs/">All docs</a>\n${nav(p)}\n</nav><article class="docs__body">\n${withContents(body, p.headings)}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`,
     });
   });
   return pages;

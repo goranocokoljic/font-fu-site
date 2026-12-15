@@ -14,6 +14,9 @@ The plan this follows is in [PLAN.md](PLAN.md).
    `dist/` and deploys it to Cloudflare.
 4. A change to the site's own files is a push to `main` and runs the same workflow.
 
+The app's part of the privacy page is `PRIVACY.md` of the app repository, at the tag of
+that release. To change it, change that file there; it shows here with the next release.
+
 The demo and the docs are never committed here. Until the app has a release with those
 three files, the build stops and says what is missing: that is on purpose.
 
@@ -26,7 +29,7 @@ Edit the page in `src/` and push. The pages:
 | `src/index.html` | `/` |
 | `src/downloads.html` | `/downloads/` |
 | `src/licence.html` | `/licence/` |
-| `src/privacy.html` | `/privacy/` |
+| `src/privacy.html` | `/privacy/` (the website's part only) |
 | `src/404.html` | any address that does not exist |
 | (from the release) | `/docs/` and `/docs/<page>/`, `/demo/` |
 
@@ -67,7 +70,8 @@ repository. `.docs/` is not committed.
 ## What the build checks
 
 It stops, with one sentence, when: the release has no version, a download file the
-buttons point at is missing, a zip does not match its SHA-256, a page has no title or
+buttons point at is missing, the app has no `PRIVACY.md` at the tag of the release or it
+uses Markdown that the build does not read, a zip does not match its SHA-256, a page has no title or
 description, a link inside the site leads nowhere, the share image is missing, or a file
 is over 25 MB (the host's limit for one file).
 
@@ -80,6 +84,8 @@ is over 25 MB (the host's limit for one file).
 | `fontfu-docs.zip` | what `build-web.mjs` writes: `docs.json` (`groups`: `title`, `pages`; `pages`: `slug`, `title`, `description`, `file`, `headings`) and one HTML fragment per page |
 | `fontfu-licenses.json` | a list of `name`, `version`, `license`, `text` |
 | `SHA256SUMS` | every file above is checked against it |
+
+The tag of the release must hold `PRIVACY.md` in the top folder of the app repository.
 
 Every other installer of the release is listed on `/downloads/` by itself.
 

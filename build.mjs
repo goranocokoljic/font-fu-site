@@ -8,7 +8,8 @@
 //
 // What comes from the release and is never committed here: the demo (fontfu-demo.zip),
 // the docs (fontfu-docs.zip), the list of libraries (fontfu-licenses.json), the version,
-// the date and the list of downloads. Everything else is in src/.
+// the date and the list of downloads. The app's privacy policy (PRIVACY.md) comes from the
+// app repository at the tag of that release. Everything else is in src/.
 // The build stops with one sentence when something is missing. It never writes a site
 // without a demo or with an empty version.
 
@@ -111,13 +112,85 @@ export function isInternal(name, site) {
   );
 }
 
+// ---------------------------------------------------------------- PRIVACY.md → HTML
+
+/** The inside of a line: inline code, bold, [links](…) and <https://…>. The rest is text. */
+function inlineMarkdown(text, base) {
+  const link = (href, html) => {
+    let url;
+    try {
+      url = new URL(href, base);
+    } catch {
+      fail(`PRIVACY.md has a link that cannot be read: ${href}`);
+    }
+    if (!/^https?:$/.test(url.protocol)) fail(`PRIVACY.md has a link that is not a web address: ${href}`);
+    return `<a href="${esc(url.href)}">${html}</a>`;
+  };
+  let out = '';
+  let at = 0;
+  for (const m of text.matchAll(/`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g)) {
+    out += esc(text.slice(at, m.index));
+    if (m[1] !== undefined) out += `<code>${esc(m[1])}</code>`;
+    else if (m[2] !== undefined) out += `<strong>${inlineMarkdown(m[2], base)}</strong>`;
+    else if (m[3] !== undefined) out += link(m[4], inlineMarkdown(m[3], base));
+    else out += link(m[5], esc(m[5]));
+    at = m.index + m[0].length;
+  }
+  return out + esc(text.slice(at));
+}
+
+/**
+ * The Markdown that PRIVACY.md of the app uses, as HTML: headings, paragraphs, "-" lists,
+ * tables, links, inline code and bold. Headings go one level down, because the page has
+ * its own h1. `base` is the address that relative links start from. Other kinds of block
+ * stop the build, so that the policy is never shown broken.
+ */
+export function markdown(source, base) {
+  const inline = (s) => inlineMarkdown(s, base);
+  const cells = (line) =>
+    line
+      .trim()
+      .replace(/^\||\|$/g, '')
+      .split(/(?<!\\)\|/)
+      .map((c) => inline(c.trim().replaceAll('\\|', '|')));
+  const out = [];
+  for (const block of source.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+|\n(?=#{1,6} )|(?<=^#{1,6} .*)\n/m)) {
+    const lines = block.split('\n').filter((l) => l.trim());
+    if (!lines.length) continue;
+    const heading = /^(#{1,5}) (.+?)(?: #+)?$/.exec(lines[0]);
+    if (heading) {
+      const level = heading[1].length + 1;
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+    } else if (lines[0].startsWith('|') && /^[|\s:-]+$/.test(lines[1] ?? '')) {
+      const row = (line, tag) => `<tr>${cells(line).map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
+      const body = lines.slice(2).map((l) => row(l, 'td')).join('\n');
+      out.push(`<div class="table-box"><table><thead>${row(lines[0], 'th')}</thead><tbody>\n${body}\n</tbody></table></div>`);
+    } else if (/^(```|~~~|>|!\[|\d+[.)] |\s+[-*+] |[*+] |---|\|)/.test(lines[0]) || lines.some((l) => /^\s+[-*+] /.test(l))) {
+      fail(`PRIVACY.md uses a kind of Markdown that this build does not read: ${lines[0].trim()}`);
+    } else {
+      // Lines before the first "- " are a paragraph; a line that does not start an item continues it.
+      const text = [];
+      const items = [];
+      for (const line of lines) {
+        if (line.startsWith('- ')) items.push(line.slice(2).trim());
+        else if (items.length) items[items.length - 1] += ` ${line.trim()}`;
+        else text.push(line.trim());
+      }
+      if (text.length) out.push(`<p>${inline(text.join(' '))}</p>`);
+      if (items.length) out.push(`<ul>\n${items.map((i) => `<li>${inline(i)}</li>`).join('\n')}\n</ul>`);
+    }
+  }
+  return out.join('\n');
+}
+
 // ---------------------------------------------------------------- the release
 
 async function loadRelease(site, offline) {
   if (offline) {
     const dir = resolve(offline);
     const meta = JSON.parse(await readFile(join(dir, 'release.json'), 'utf8').catch(() => fail(`${dir} has no release.json.`)));
-    return { meta, get: (name) => readFile(join(dir, name)).catch(() => null) };
+    const get = (name) => readFile(join(dir, name)).catch(() => null);
+    return { meta, get, source: get };
   }
   const headers = { 'User-Agent': 'fontfu-site-build', Accept: 'application/vnd.github+json' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -132,7 +205,16 @@ async function loadRelease(site, offline) {
     if (!file.ok) fail(`GitHub answered ${file.status} for ${name}.`);
     return Buffer.from(await file.arrayBuffer());
   };
-  return { meta, get };
+  // A file of the app repository itself, as it was at the tag of this release.
+  const source = async (name) => {
+    const file = await fetch(`https://raw.githubusercontent.com/${site.app_repo}/${encodeURIComponent(meta.tag_name)}/${name}`, {
+      headers: { 'User-Agent': headers['User-Agent'] },
+    });
+    if (file.status === 404) return null;
+    if (!file.ok) fail(`GitHub answered ${file.status} for ${name}.`);
+    return Buffer.from(await file.arrayBuffer());
+  };
+  return { meta, get, source };
 }
 
 async function need(release, sums, name) {
@@ -346,6 +428,10 @@ export async function build({ offline, docs: docsDir } = {}) {
   const docs = docsDir ? await folderFiles(resolve(docsDir)) : readZip(await need(release, sums, site.assets.docs));
   const libraries = JSON.parse((await need(release, sums, site.assets.licenses)).toString('utf8'));
   if (!demo.has('index.html')) fail(`${site.assets.demo} has no index.html.`);
+  const repoUrl = `https://github.com/${site.app_repo}`;
+  const policy = (await release.source('PRIVACY.md'))?.toString('utf8') ?? '';
+  if (!policy.trim()) fail(`The app repository has no PRIVACY.md at ${meta.tag_name}, so the site was not built.`);
+  const privacy = markdown(policy, `${repoUrl}/blob/${encodeURIComponent(meta.tag_name)}/PRIVACY.md`);
   const own = {
     mit: (await readFile(join(SRC, 'legal', 'LICENSE-MIT'), 'utf8')).trim(),
     apache: (await readFile(join(SRC, 'legal', 'LICENSE-APACHE'), 'utf8')).trim(),
@@ -363,7 +449,6 @@ export async function build({ offline, docs: docsDir } = {}) {
   }
 
   const layout = await readFile(join(SRC, '_layout.html'), 'utf8');
-  const repoUrl = `https://github.com/${site.app_repo}`;
   const shared = {
     version: esc(version),
     date: formatDate(published),
@@ -372,6 +457,7 @@ export async function build({ offline, docs: docsDir } = {}) {
     releases_url: `${repoUrl}/releases`,
     downloads: downloadButtons(site),
     download_list: downloadsPage(site, meta, sums),
+    app_privacy: privacy,
     year: String(new Date(published).getUTCFullYear()),
     ...licencePage(own, libraries, demoFonts),
   };

@@ -273,6 +273,8 @@ h1, h2, h3, p { margin: 0; }
 .plain details { border-bottom: 1px solid var(--line); padding: 10px 0; max-width: 60em; }
 .plain summary { cursor: pointer; font-weight: 600; }
 .plain summary small { font-weight: 400; color: var(--muted); margin-left: 8px; }
+.policy { margin-top: 64px; border-top: 1px solid var(--line); }
+.policy a { overflow-wrap: anywhere; }
 .filter { height: 44px; width: min(100%, 360px); padding: 0 14px; border: 1.5px solid #b9b1a6; border-radius: 10px; font: 400 16px var(--sans); margin-bottom: 12px; }
 .docs { display: flex; flex-wrap: wrap; gap: 48px; align-items: flex-start; }
 .docs__nav { flex: 0 0 230px; max-height: calc(100vh - 32px); overflow-y: auto; display: flex; flex-direction: column; gap: 2px; font-size: 15px; position: sticky; top: 16px; }

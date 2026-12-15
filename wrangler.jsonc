@@ -2,6 +2,9 @@
   // Cloudflare: static files only, no server code. `npx wrangler deploy` uploads dist/.
   "name": "fontfu-site",
   "compatibility_date": "2026-12-01",
+  "routes": [
+    { "pattern": "fontfu.app", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist",
     "html_handling": "auto-trailing-slash",

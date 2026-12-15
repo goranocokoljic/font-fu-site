@@ -54,7 +54,16 @@ test('the sample release builds a whole site', async () => {
   const home = await readFile(new URL('index.html', dist), 'utf8');
   assert.match(home, /Version 1\.0\.0 is out/);
   assert.match(home, /releases\/latest\/download\/FontFu-windows-x64\.exe/);
-  assert.match(home, /"@type":"SoftwareApplication"/);
+  const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(home)[1]);
+  assert.equal(data['@type'], 'SoftwareApplication');
+  assert.equal(data.name, 'Font Fu');
+  assert.equal(data.operatingSystem, 'Windows, macOS, Linux');
+  assert.equal(data.applicationCategory, 'DesignApplication');
+  assert.equal(data.offers.price, '0');
+  assert.equal(data.softwareVersion, '1.0.0');
+  assert.equal(data.datePublished, '2026-12-11');
+  assert.equal(data.downloadUrl, 'https://fontfu.app/downloads/');
+  assert.ok(data.license);
   assert.match(home, /<link rel="canonical" href="https:\/\/fontfu\.app\/">/);
   // The words people search for are in the text, not only in the pictures (aria-hidden).
   const words = home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<div class="(?:row__vis|card app|panel|mini)[^>]*aria-hidden="true">[\s\S]*?(?=<h3>|<button|<a |<\/section>)/g, ' ').replace(/<[^>]+>/g, '').toLowerCase();

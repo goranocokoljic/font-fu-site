@@ -3,7 +3,7 @@
 The site at https://fontfu.app. Plain HTML and CSS, one small script, no framework.
 `build.mjs` needs Node 22 and nothing installed.
 
-The plan this follows is in [fontfu-site-plan.md](fontfu-site-plan.md).
+The plan this follows is in [PLAN.md](PLAN.md).
 
 ## How it stays current
 
@@ -13,6 +13,9 @@ The plan this follows is in [fontfu-site-plan.md](fontfu-site-plan.md).
 3. The `deploy` workflow runs `node build.mjs`, which reads the latest release, writes
    `dist/` and deploys it to Cloudflare.
 4. A change to the site's own files is a push to `main` and runs the same workflow.
+
+The app's part of the privacy page is `PRIVACY.md` of the app repository, at the tag of
+that release. To change it, change that file there; it shows here with the next release.
 
 The demo and the docs are never committed here. Until the app has a release with those
 three files, the build stops and says what is missing: that is on purpose.
@@ -26,9 +29,9 @@ Edit the page in `src/` and push. The pages:
 | `src/index.html` | `/` |
 | `src/downloads.html` | `/downloads/` |
 | `src/licence.html` | `/licence/` |
-| `src/privacy.html` | `/privacy/` |
+| `src/privacy.html` | `/privacy/` (the website's part only) |
 | `src/404.html` | any address that does not exist |
-| (from the release) | `/docs/…`, `/demo/` |
+| (from the release) | `/docs/` and `/docs/<page>/`, `/demo/` |
 
 Each page file holds only what is between the header and the footer; those are in
 `src/_layout.html`. Titles and descriptions for search engines and shared links are in
@@ -47,11 +50,32 @@ node --test                               # the tests
 node build.mjs                            # build from the real latest release (needs one)
 ```
 
+## Work on the docs
+
+The docs are written in the app repository, in `docs/user/*.md` (the same pages feed the
+Help menu of the app). To see them on the site before a release, with the app repository
+beside this one:
+
+```
+node ../font-fu/scripts/docs/build-web.mjs --out .docs
+node build.mjs --offline sample-release --docs .docs
+node tools/serve.mjs
+```
+
+'On this page' lists the `headings` of `docs.json`; for a page without them it lists the h2
+headings found in the page.
+
+`--docs <folder>` takes the docs from that folder in place of the release's zip. Pictures
+in its `img/` folder are served from `/docs/img/`. The
+groups and their order are `WEB_GROUPS` in `scripts/docs/build-web.mjs` of the app
+repository. `.docs/` is not committed.
+
 ## What the build checks
 
 It stops, with one sentence, when: the release has no version, a download file the
-buttons point at is missing, a zip does not match its SHA-256, a page has no title or
-description, a link inside the site leads nowhere, the share image is missing, or a file
+buttons point at is missing, the app has no `PRIVACY.md` at the tag of the release or it
+uses Markdown that the build does not read, a zip does not match its SHA-256, a page has no title or
+description, a link inside the site leads nowhere, the share image of a page is missing, or a file
 is over 25 MB (the host's limit for one file).
 
 ## What a release must contain
@@ -60,9 +84,11 @@ is over 25 MB (the host's limit for one file).
 |------|----------------------------|
 | `FontFu-windows-x64.exe`, `FontFu-macos.dmg`, `FontFu-linux-x86_64.AppImage` | the three buttons link to `…/releases/latest/download/<name>` |
 | `fontfu-demo.zip` | unpacked to `/demo/`; needs `index.html`; `licenses.json` (`family`, `licence`, `text`) feeds the licence page |
-| `fontfu-docs.zip` | `docs.json` (`pages`: `slug`, `title`, `file`, optional `description`) and one HTML fragment per page |
+| `fontfu-docs.zip` | what `build-web.mjs` writes: `docs.json` (`groups`: `title`, `pages`; `pages`: `slug`, `title`, `description`, `file`, `headings`) and one HTML fragment per page |
 | `fontfu-licenses.json` | a list of `name`, `version`, `license`, `text` |
 | `SHA256SUMS` | every file above is checked against it |
+
+The tag of the release must hold `PRIVACY.md` in the top folder of the app repository.
 
 Every other installer of the release is listed on `/downloads/` by itself.
 
@@ -85,6 +111,11 @@ Cloudflare step is about the token or the account, not the site.
 - The logo and icons come from `docs/brand/` of the app repository.
 - The share image `src/img/share.png` is made from `tools/share.html`; the command is
   at the top of that file.
+- The share images of the docs pages are made by the build (`share.mjs`): one picture with
+  the title of the page written on it. The picture and the letters are in `src/share/`; after
+  a change to `tools/share-docs.html`, make them again with
+  `node tools/share-docs.mjs <path of chrome>`. The letters are those of English and western
+  European titles; the build stops at a title with any other.
 - The fonts in `src/fonts/` are subsets (only the characters the site uses) of Inter,
   Space Grotesk, Newsreader, Fraunces, Cormorant, Bricolage Grotesque and JetBrains Mono,
   all under the SIL Open Font License; the licence texts are in `src/fonts/licenses/`.

@@ -1,7 +1,7 @@
 {
   "name": "Font Fu",
   "url": "https://fontfu.app",
-  "app_repo": "goranocokoljic/font-manager",
+  "app_repo": "goranocokoljic/font-fu",
   "share_image": "/img/share.png",
   "downloads": {
     "windows": { "label": "Windows", "file": "FontFu-windows-x64.exe" },

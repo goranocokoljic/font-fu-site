@@ -1,17 +1,19 @@
 // node --test
 import assert from 'node:assert/strict';
-import { cp, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { BuildError, build, deadLinks, fill, parseSums, readZip, systemOf } from './build.mjs';
+import { fileURLToPath } from 'node:url';
+import { BuildError, build, deadLinks, fill, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
 test('a zip of the release is read: names and contents', async () => {
   const files = readZip(await readFile(join(SAMPLE, 'fontfu-docs.zip')));
   assert.ok(files.has('docs.json'));
-  assert.equal(JSON.parse(files.get('docs.json').toString()).pages[0].slug, 'getting-started');
+  assert.equal(JSON.parse(files.get('docs.json').toString()).pages[0].slug, 'install');
 });
 
 test('SHA256SUMS lines become a name → hash map', () => {
@@ -48,12 +50,65 @@ test('the sample release builds a whole site', async () => {
   assert.match(home, /releases\/latest\/download\/FontFu-windows-x64\.exe/);
   assert.match(home, /"@type":"SoftwareApplication"/);
   assert.match(home, /<link rel="canonical" href="https:\/\/fontfu\.app\/">/);
+  // The demo's start is a link, so it works without scripts; the script needs the other two.
+  assert.match(home, /<a [^>]*href="\/demo\/" data-demo-start>/);
+  assert.match(home, /<button type="button" data-demo-leave>Back to the page<\/button>/);
+  assert.doesNotMatch(home, /<iframe/);
   assert.match(home, /MCP server \(Model Context Protocol\)/);
   const map = await readFile(new URL('sitemap.xml', dist), 'utf8');
   assert.match(map, /fontfu\.app\/docs\/activation\//);
+  assert.match(map, /fontfu\.app\/docs\/<\/loc>/);
+  const doc = await readFile(new URL('docs/install/index.html', dist), 'utf8');
+  assert.match(doc, /<p class="docs__label">Start<\/p>/);
+  assert.match(doc, /aria-current="page">Install Font Fu<\/a>/);
+  assert.match(doc, /<\/h1>\n<nav class="docs__toc"[^>]*><p id="on-this-page">On this page<\/p>\n<ul>\n<li><a href="#windows">Windows<\/a><\/li>\n<\/ul><\/nav>/);
+  // docs.json lists no headings for this page: they are read from its HTML, h2 only.
+  const start = await readFile(new URL('docs/first-start/index.html', dist), 'utf8');
+  assert.match(start, /<li><a href="#your-fonts">Where are your fonts\?<\/a><\/li>\n<li><a href="#catalogs-the-fm-command">Catalogs &amp; the fm command<\/a><\/li>\n<\/ul>/);
+  assert.match(start, /<h2 id="catalogs-the-fm-command">Catalogs &amp; the <code>fm<\/code> command<\/h2>/);
+  assert.doesNotMatch(await readFile(new URL('docs/activation/index.html', dist), 'utf8'), /On this page/);
+  assert.match(await readFile(new URL('docs/index.html', dist), 'utf8'), /<h2>Using fonts<\/h2>/);
+  const privacy = await readFile(new URL('privacy/index.html', dist), 'utf8');
+  assert.match(privacy, /<h2>Font Fu privacy policy<\/h2>/);
+  assert.match(privacy, /policy of Font Fu 1\.0\.0\. The newest text is <a href="https:\/\/github\.com\/goranocokoljic\/font-fu\/blob\/main\/PRIVACY\.md">/);
+  assert.doesNotMatch(privacy, /Telemetry/);
+  assert.match(home, /og:image" content="https:\/\/fontfu\.app\/img\/share\.png"/);
+  assert.match(doc, /og:image" content="https:\/\/fontfu\.app\/img\/docs\/install\.png"/);
+  const pictures = await Promise.all(['img/docs.png', 'img/docs/install.png', 'img/docs/activation.png'].map((f) => readFile(new URL(f, dist))));
+  for (const picture of pictures) {
+    const { width, height } = readPng(picture);
+    assert.deepEqual([width, height], [1200, 630]);
+    assert.ok(picture.length < 300 * 1024);
+  }
+  assert.ok(!pictures[1].equals(pictures[2]), 'each page has its own title on the picture');
   assert.doesNotMatch(map, /404|\/demo\//);
   assert.match(await readFile(new URL('robots.txt', dist), 'utf8'), /Disallow: \/demo\//);
-  assert.match(await readFile(new URL('downloads/index.html', dist), 'utf8'), /font-fu_1\.0\.0_linux_x86_64\.flatpak/);
+  const downloads = await readFile(new URL('downloads/index.html', dist), 'utf8');
+  assert.match(downloads, /font-fu_1\.0\.0_linux_x86_64\.flatpak/);
+  assert.match(downloads, /collects no data about you: see <a href="\/privacy\/">/);
+});
+
+test('the docs can come from a folder in place of the release', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fontfu-docs-'));
+  try {
+    await writeFile(join(dir, 'docs.json'), JSON.stringify({ pages: [{ slug: 'only', title: 'Only page', file: 'only.html' }] }));
+    const { mkdir } = await import('node:fs/promises');
+    await mkdir(join(dir, 'img'));
+    await writeFile(join(dir, 'img', 'one.webp'), 'picture');
+    await writeFile(join(dir, 'only.html'), '<h1>Only page</h1><p>From a folder.</p><figure><img src="/docs/img/one.webp" alt="One"></figure>');
+    const r = await build({ offline: SAMPLE, docs: dir });
+    assert.equal(r.version, '1.0.0');
+    assert.match(await readFile(new URL('./dist/docs/only/index.html', import.meta.url), 'utf8'), /From a folder\./);
+    assert.equal(await readFile(new URL('./dist/docs/img/one.webp', import.meta.url), 'utf8'), 'picture');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('headings without an id get one that the page does not use yet', () => {
+  const { html, headings } = pageHeadings('<h1 id="linux">Linux</h1><h2>Linux</h2><h2 class="x">Linux</h2>');
+  assert.deepEqual(headings.map((h) => h.id), ['linux-2', 'linux-3']);
+  assert.match(html, /<h2 id="linux-3" class="x">/);
 });
 
 test('a release without the demo is not built', async () => {
@@ -65,4 +120,76 @@ test('a release without the demo is not built', async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+const BASE = 'https://github.com/o/r/blob/v1/PRIVACY.md';
+
+test('PRIVACY.md to HTML: headings go one level down, wrapped lines are one paragraph', () => {
+  assert.equal(markdown('# Title\r\n\r\nOne\r\ntwo.\r\n\r\n## Part\r\nText.', BASE), '<h2>Title</h2>\n<p>One two.</p>\n<h3>Part</h3>\n<p>Text.</p>');
+});
+
+test('PRIVACY.md to HTML: lists, also right under a paragraph and with wrapped items', () => {
+  assert.equal(markdown('Two things:\n- **One.** First\n  item\n- two', BASE), '<p>Two things:</p>\n<ul>\n<li><strong>One.</strong> First item</li>\n<li>two</li>\n</ul>');
+});
+
+test('PRIVACY.md to HTML: links, inline code and bold; the rest is escaped', () => {
+  assert.equal(markdown('See [the `x`](LICENSE) & <https://a.b/c?d=1&e=2>.', BASE), '<p>See <a href="https://github.com/o/r/blob/v1/LICENSE">the <code>x</code></a> &amp; <a href="https://a.b/c?d=1&amp;e=2">https://a.b/c?d=1&amp;e=2</a>.</p>');
+  assert.equal(markdown('`**a** <b>` and **b `c`** <script>', BASE), '<p><code>**a** &lt;b&gt;</code> and <strong>b <code>c</code></strong> &lt;script&gt;</p>');
+});
+
+test('PRIVACY.md to HTML: tables', () => {
+  const html = markdown('| A | B |\n|---|:--|\n| `~/x` | **y** |', BASE);
+  assert.match(html, /<thead><tr><th>A<\/th><th>B<\/th><\/tr><\/thead>/);
+  assert.match(html, /<tr><td><code>~\/x<\/code><\/td><td><strong>y<\/strong><\/td><\/tr>/);
+});
+
+test('PRIVACY.md to HTML: what the converter does not read stops the build', () => {
+  for (const bad of ['```\ncode\n```', '1. one', '- a\n  - b', '> quote', '[x](javascript:alert)']) {
+    assert.throws(() => markdown(bad, BASE), BuildError, bad);
+  }
+});
+
+test('a release without PRIVACY.md is not built', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fontfu-site-'));
+  try {
+    await cp(SAMPLE, dir, { recursive: true });
+    await rm(join(dir, 'PRIVACY.md'));
+    await assert.rejects(build({ offline: dir }), (e) => e instanceof BuildError && e.message === 'The app repository has no PRIVACY.md at v1.0.0, so the site was not built.');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('online, the files come from the latest release and PRIVACY.md from its tag', async (t) => {
+  const asked = [];
+  t.mock.method(globalThis, 'fetch', async (address) => {
+    const url = String(address);
+    asked.push(url);
+    const name = url.endsWith('/releases/latest') ? 'release.json' : url.split('/').pop();
+    return new Response(await readFile(join(SAMPLE, name)));
+  });
+  const r = await build();
+  assert.equal(r.version, '1.0.0');
+  assert.ok(asked.includes('https://api.github.com/repos/goranocokoljic/font-fu/releases/latest'));
+  assert.ok(asked.includes('https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/fontfu-demo.zip'));
+  assert.ok(asked.includes('https://raw.githubusercontent.com/goranocokoljic/font-fu/v1.0.0/PRIVACY.md'));
+});
+
+test('a PNG that is written reads back the same', () => {
+  const data = Buffer.from(Array.from({ length: 4 * 3 * 3 }, (_, i) => (i * 37) % 256));
+  const back = readPng(writePng({ width: 4, height: 3, data }));
+  assert.deepEqual([back.width, back.height, back.channels], [4, 3, 3]);
+  assert.ok(back.data.equals(data));
+});
+
+test('the title on a share picture breaks into lines, and a very long one is cut', async () => {
+  const art = await loadShareArt(fileURLToPath(new URL('./src/share/', import.meta.url)));
+  assert.deepEqual(titleLines(art, 'Docs'), ['Docs']);
+  assert.deepEqual(titleLines(art, 'Plugins for Adobe apps'), ['Plugins for Adobe', 'apps']);
+  const long = titleLines(art, 'A title that goes on and on and on, far longer than any page of the docs will ever need');
+  assert.equal(long.length, 3);
+  assert.match(long[2], /…$/);
+  assert.match(titleLines(art, 'W'.repeat(60))[0], /^W+…$/);
+  assert.ok(shareImage(art, 'W'.repeat(60)).length > 0);
+  assert.deepEqual(missingLetters(art, 'Fonts 漢字'), ['漢', '字']);
 });

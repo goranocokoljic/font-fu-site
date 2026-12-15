@@ -3,10 +3,13 @@
 //
 //   node build.mjs                      from the latest GitHub release of the app
 //   node build.mjs --offline <folder>   from files on disk (see sample-release/)
+//   node build.mjs … --docs <folder>    the docs from a folder, not from the release:
+//                                       what build-web.mjs of the app repository writes
 //
 // What comes from the release and is never committed here: the demo (fontfu-demo.zip),
 // the docs (fontfu-docs.zip), the list of libraries (fontfu-licenses.json), the version,
-// the date and the list of downloads. Everything else is in src/.
+// the date and the list of downloads. The app's privacy policy (PRIVACY.md) comes from the
+// app repository at the tag of that release. Everything else is in src/.
 // The build stops with one sentence when something is missing. It never writes a site
 // without a demo or with an empty version.
 
@@ -15,6 +18,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { loadShareArt, missingLetters, shareImage } from './share.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const SRC = join(ROOT, 'src');
@@ -109,13 +113,85 @@ export function isInternal(name, site) {
   );
 }
 
+// ---------------------------------------------------------------- PRIVACY.md → HTML
+
+/** The inside of a line: inline code, bold, [links](…) and <https://…>. The rest is text. */
+function inlineMarkdown(text, base) {
+  const link = (href, html) => {
+    let url;
+    try {
+      url = new URL(href, base);
+    } catch {
+      fail(`PRIVACY.md has a link that cannot be read: ${href}`);
+    }
+    if (!/^https?:$/.test(url.protocol)) fail(`PRIVACY.md has a link that is not a web address: ${href}`);
+    return `<a href="${esc(url.href)}">${html}</a>`;
+  };
+  let out = '';
+  let at = 0;
+  for (const m of text.matchAll(/`([^`]+)`|\*\*(.+?)\*\*|\[([^\]]+)\]\(([^)\s]+)\)|<(https?:\/\/[^>\s]+)>/g)) {
+    out += esc(text.slice(at, m.index));
+    if (m[1] !== undefined) out += `<code>${esc(m[1])}</code>`;
+    else if (m[2] !== undefined) out += `<strong>${inlineMarkdown(m[2], base)}</strong>`;
+    else if (m[3] !== undefined) out += link(m[4], inlineMarkdown(m[3], base));
+    else out += link(m[5], esc(m[5]));
+    at = m.index + m[0].length;
+  }
+  return out + esc(text.slice(at));
+}
+
+/**
+ * The Markdown that PRIVACY.md of the app uses, as HTML: headings, paragraphs, "-" lists,
+ * tables, links, inline code and bold. Headings go one level down, because the page has
+ * its own h1. `base` is the address that relative links start from. Other kinds of block
+ * stop the build, so that the policy is never shown broken.
+ */
+export function markdown(source, base) {
+  const inline = (s) => inlineMarkdown(s, base);
+  const cells = (line) =>
+    line
+      .trim()
+      .replace(/^\||\|$/g, '')
+      .split(/(?<!\\)\|/)
+      .map((c) => inline(c.trim().replaceAll('\\|', '|')));
+  const out = [];
+  for (const block of source.replace(/\r\n?/g, '\n').split(/\n(?:[ \t]*\n)+|\n(?=#{1,6} )|(?<=^#{1,6} .*)\n/m)) {
+    const lines = block.split('\n').filter((l) => l.trim());
+    if (!lines.length) continue;
+    const heading = /^(#{1,5}) (.+?)(?: #+)?$/.exec(lines[0]);
+    if (heading) {
+      const level = heading[1].length + 1;
+      out.push(`<h${level}>${inline(heading[2])}</h${level}>`);
+    } else if (lines[0].startsWith('|') && /^[|\s:-]+$/.test(lines[1] ?? '')) {
+      const row = (line, tag) => `<tr>${cells(line).map((c) => `<${tag}>${c}</${tag}>`).join('')}</tr>`;
+      const body = lines.slice(2).map((l) => row(l, 'td')).join('\n');
+      out.push(`<div class="table-box"><table><thead>${row(lines[0], 'th')}</thead><tbody>\n${body}\n</tbody></table></div>`);
+    } else if (/^(```|~~~|>|!\[|\d+[.)] |\s+[-*+] |[*+] |---|\|)/.test(lines[0]) || lines.some((l) => /^\s+[-*+] /.test(l))) {
+      fail(`PRIVACY.md uses a kind of Markdown that this build does not read: ${lines[0].trim()}`);
+    } else {
+      // Lines before the first "- " are a paragraph; a line that does not start an item continues it.
+      const text = [];
+      const items = [];
+      for (const line of lines) {
+        if (line.startsWith('- ')) items.push(line.slice(2).trim());
+        else if (items.length) items[items.length - 1] += ` ${line.trim()}`;
+        else text.push(line.trim());
+      }
+      if (text.length) out.push(`<p>${inline(text.join(' '))}</p>`);
+      if (items.length) out.push(`<ul>\n${items.map((i) => `<li>${inline(i)}</li>`).join('\n')}\n</ul>`);
+    }
+  }
+  return out.join('\n');
+}
+
 // ---------------------------------------------------------------- the release
 
 async function loadRelease(site, offline) {
   if (offline) {
     const dir = resolve(offline);
     const meta = JSON.parse(await readFile(join(dir, 'release.json'), 'utf8').catch(() => fail(`${dir} has no release.json.`)));
-    return { meta, get: (name) => readFile(join(dir, name)).catch(() => null) };
+    const get = (name) => readFile(join(dir, name)).catch(() => null);
+    return { meta, get, source: get };
   }
   const headers = { 'User-Agent': 'fontfu-site-build', Accept: 'application/vnd.github+json' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
@@ -130,7 +206,16 @@ async function loadRelease(site, offline) {
     if (!file.ok) fail(`GitHub answered ${file.status} for ${name}.`);
     return Buffer.from(await file.arrayBuffer());
   };
-  return { meta, get };
+  // A file of the app repository itself, as it was at the tag of this release.
+  const source = async (name) => {
+    const file = await fetch(`https://raw.githubusercontent.com/${site.app_repo}/${encodeURIComponent(meta.tag_name)}/${name}`, {
+      headers: { 'User-Agent': headers['User-Agent'] },
+    });
+    if (file.status === 404) return null;
+    if (!file.ok) fail(`GitHub answered ${file.status} for ${name}.`);
+    return Buffer.from(await file.arrayBuffer());
+  };
+  return { meta, get, source };
 }
 
 async function need(release, sums, name) {
@@ -236,26 +321,103 @@ function licencePage(own, libraries, demoFonts) {
   return { own_mit: esc(own.mit), own_apache: esc(own.apache), libraries: libs, library_count: String(libraries.length), demo_fonts: fonts };
 }
 
-function docsPages(site, docs, version) {
-  const index = JSON.parse(docs.get('docs.json')?.toString('utf8') ?? fail('fontfu-docs.zip has no docs.json.'));
-  const pages = index.pages;
-  if (!pages?.length) fail('docs.json of fontfu-docs.zip lists no pages.');
-  const path = (p, i) => (i === 0 ? '/docs/' : `/docs/${p.slug}/`);
-  return pages.map((p, i) => {
-    const body = docs.get(p.file)?.toString('utf8') ?? fail(`fontfu-docs.zip has no ${p.file}, which docs.json lists.`);
-    const nav = pages
-      .map((q, j) => `<a href="${path(q, j)}"${j === i ? ' aria-current="page"' : ''}>${esc(q.title)}</a>`)
-      .join('\n');
-    const prev = i > 0 ? `<a href="${path(pages[i - 1], i - 1)}">← ${esc(pages[i - 1].title)}</a>` : '<span></span>';
-    const next = i < pages.length - 1 ? `<a href="${path(pages[i + 1], i + 1)}">${esc(pages[i + 1].title)} →</a>` : '<span></span>';
-    const content = `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n${nav}\n</nav><article class="docs__body">\n${body}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`;
-    return {
-      path: path(p, i),
-      title: p.title,
-      description: p.description ?? `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
-      content,
-    };
+async function folderFiles(dir) {
+  const files = new Map();
+  for (const name of await walk(dir)) files.set(name.slice(1), await readFile(join(dir, name)));
+  return files;
+}
+
+/**
+ * The h2 headings of a docs page: those docs.json lists, otherwise those in the page's
+ * HTML. A heading without an id gets one, so that the list can link to it.
+ */
+export function pageHeadings(html, listed) {
+  if (listed?.length) return { html, headings: listed };
+  const used = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  const headings = [];
+  const out = html.replace(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g, (all, attrs, inner) => {
+    // The text stays as HTML text (&amp; and the like), without tags.
+    const label = inner.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    let id = /\sid="([^"]+)"/.exec(attrs)?.[1];
+    const found = id !== undefined;
+    if (!found) {
+      const slug = label.replace(/&[a-z0-9#]+;/gi, ' ').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'part';
+      id = slug;
+      for (let n = 2; used.has(id); n++) id = `${slug}-${n}`;
+      used.add(id);
+    }
+    headings.push({ id, html: label });
+    return found ? all : `<h2 id="${id}"${attrs}>${inner}</h2>`;
   });
+  return { html: out, headings };
+}
+
+/** 'On this page', put right under the h1 of the page. */
+function withContents(html, listed) {
+  const page = pageHeadings(html, listed);
+  if (!page.headings.length) return page.html;
+  const links = page.headings.map((h) => `<li><a href="#${esc(h.id)}">${h.html ?? esc(h.text)}</a></li>`).join('\n');
+  const toc = `<nav class="docs__toc" aria-labelledby="on-this-page"><p id="on-this-page">On this page</p>\n<ul>\n${links}\n</ul></nav>`;
+  const at = page.html.indexOf('</h1>');
+  return at < 0 ? `${toc}\n${page.html}` : `${page.html.slice(0, at + 5)}\n${toc}${page.html.slice(at + 5)}`;
+}
+
+/**
+ * The docs: a home page at /docs/ and one page at /docs/<slug>/ for every page of
+ * docs.json, which lists `groups` (title, pages) and `pages` (slug, title, description,
+ * file, headings). Written by scripts/docs/build-web.mjs of the app repository.
+ */
+export function docsPages(docs, version) {
+  const index = JSON.parse(docs.get('docs.json')?.toString('utf8') ?? fail('The docs have no docs.json.'));
+  if (!index.pages?.length) fail('docs.json lists no pages.');
+  const bySlug = new Map(index.pages.map((p) => [p.slug, p]));
+  const groups = index.groups?.length ? index.groups : [{ title: 'Docs', pages: index.pages.map((p) => p.slug) }];
+  const order = groups.flatMap((g) => g.pages).map((slug) => bySlug.get(slug) ?? fail(`docs.json has a group with the page ${slug}, which it does not list.`));
+  const url = (p) => `/docs/${p.slug}/`;
+  const nav = (current) =>
+    groups
+      .map((g) => {
+        const links = g.pages
+          .map((slug) => {
+            const p = bySlug.get(slug);
+            return `<a href="${url(p)}"${p === current ? ' aria-current="page"' : ''}>${esc(p.title)}</a>`;
+          })
+          .join('\n');
+        return `<p class="docs__label">${esc(g.title)}</p>\n${links}`;
+      })
+      .join('\n');
+
+  const home = groups
+    .map(
+      (g) =>
+        `<h2>${esc(g.title)}</h2>\n<div class="docs-home">${g.pages
+          .map((slug) => bySlug.get(slug))
+          .map((p) => `<a href="${url(p)}"><b>${esc(p.title)}</b><span>${esc(p.description ?? '')}</span></a>`)
+          .join('\n')}</div>`,
+    )
+    .join('\n');
+  const pages = [
+    {
+      path: '/docs/',
+      image: '/img/docs.png',
+      title: 'Docs',
+      description: 'How to install Font Fu, set it up and use it: every page of the Font Fu documentation.',
+      content: `<div class="wrap plain"><h1>Docs</h1><p>Everything about Font Fu ${esc(version)}, from the installer to the command line. New here? Start with <a href="${url(order[0])}">${esc(order[0].title)}</a>.</p>\n${home}</div>`,
+    },
+  ];
+  order.forEach((p, i) => {
+    const body = docs.get(p.file)?.toString('utf8') ?? fail(`The docs have no ${p.file}, which docs.json lists.`);
+    const prev = i > 0 ? `<a href="${url(order[i - 1])}">← ${esc(order[i - 1].title)}</a>` : '<span></span>';
+    const next = i < order.length - 1 ? `<a href="${url(order[i + 1])}">${esc(order[i + 1].title)} →</a>` : '<span></span>';
+    pages.push({
+      path: url(p),
+      image: `/img/docs/${p.slug}.png`,
+      title: p.title,
+      description: p.description || `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
+      content: `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n<a href="/docs/">All docs</a>\n${nav(p)}\n</nav><article class="docs__body">\n${withContents(body, p.headings)}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`,
+    });
+  });
+  return pages;
 }
 
 // ---------------------------------------------------------------- checks
@@ -284,7 +446,7 @@ export function deadLinks(pages, files) {
 
 // ---------------------------------------------------------------- the build
 
-export async function build({ offline } = {}) {
+export async function build({ offline, docs: docsDir } = {}) {
   const site = JSON.parse(await readFile(join(SRC, 'site.json'), 'utf8'));
   const release = await loadRelease(site, offline);
   const { meta } = release;
@@ -299,9 +461,13 @@ export async function build({ offline } = {}) {
     if (!meta.assets.some((a) => a.name === d.file)) fail(`The latest release has no ${d.file}, which the download buttons point at.`);
   }
   const demo = readZip(await need(release, sums, site.assets.demo));
-  const docs = readZip(await need(release, sums, site.assets.docs));
+  const docs = docsDir ? await folderFiles(resolve(docsDir)) : readZip(await need(release, sums, site.assets.docs));
   const libraries = JSON.parse((await need(release, sums, site.assets.licenses)).toString('utf8'));
   if (!demo.has('index.html')) fail(`${site.assets.demo} has no index.html.`);
+  const repoUrl = `https://github.com/${site.app_repo}`;
+  const policy = (await release.source('PRIVACY.md'))?.toString('utf8') ?? '';
+  if (!policy.trim()) fail(`The app repository has no PRIVACY.md at ${meta.tag_name}, so the site was not built.`);
+  const privacy = markdown(policy, `${repoUrl}/blob/${encodeURIComponent(meta.tag_name)}/PRIVACY.md`);
   const own = {
     mit: (await readFile(join(SRC, 'legal', 'LICENSE-MIT'), 'utf8')).trim(),
     apache: (await readFile(join(SRC, 'legal', 'LICENSE-APACHE'), 'utf8')).trim(),
@@ -319,7 +485,6 @@ export async function build({ offline } = {}) {
   }
 
   const layout = await readFile(join(SRC, '_layout.html'), 'utf8');
-  const repoUrl = `https://github.com/${site.app_repo}`;
   const shared = {
     version: esc(version),
     date: formatDate(published),
@@ -328,6 +493,7 @@ export async function build({ offline } = {}) {
     releases_url: `${repoUrl}/releases`,
     downloads: downloadButtons(site),
     download_list: downloadsPage(site, meta, sums),
+    app_privacy: privacy,
     year: String(new Date(published).getUTCFullYear()),
     ...licencePage(own, libraries, demoFonts),
   };
@@ -343,7 +509,20 @@ export async function build({ offline } = {}) {
     emit(page, content, file === 'index.html' ? softwareJsonLd(site, version, published) : '');
     lastmod.set(page.path, (await stat(join(SRC, file))).mtime.toISOString().slice(0, 10));
   }
-  for (const page of docsPages(site, docs, version)) {
+  // The pictures of the docs (`img/…` in the docs folder or zip) are served from /docs/img/.
+  for (const [name, data] of docs) {
+    if (!name.startsWith('img/')) continue;
+    const to = join(DIST, 'docs', name);
+    await mkdir(dirname(to), { recursive: true });
+    await writeFile(to, data);
+  }
+  // Every docs page has its own share picture: one design, with the page's title on it.
+  const art = await loadShareArt(join(SRC, 'share'));
+  for (const page of docsPages(docs, version)) {
+    const missing = missingLetters(art, page.title);
+    if (missing.length) fail(`The share image of ${page.path} cannot show "${missing.join('')}" of the title (see tools/share-docs.html).`);
+    await mkdir(dirname(join(DIST, page.image)), { recursive: true });
+    await writeFile(join(DIST, page.image), shareImage(art, page.title));
     emit(page, page.content);
     lastmod.set(page.path, published.slice(0, 10));
   }
@@ -366,7 +545,10 @@ export async function build({ offline } = {}) {
   await writeFile(join(DIST, '_headers'), '/demo/*\n  X-Robots-Tag: noindex\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n');
 
   const files = new Set(await walk(DIST));
-  if (!files.has(site.share_image)) fail(`The share image ${site.share_image} is missing (see tools/share.html).`);
+  for (const [path, html] of out) {
+    const image = /<meta property="og:image" content="([^"]+)">/.exec(html)?.[1].slice(site.url.length);
+    if (!files.has(image)) fail(`The share image ${image} of ${path} is missing (see tools/share.html).`);
+  }
   const dead = deadLinks(out, files);
   if (dead.length) fail(`Links inside the site that lead nowhere:\n  ${dead.join('\n  ')}`);
   for (const f of files) {
@@ -377,9 +559,12 @@ export async function build({ offline } = {}) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const i = process.argv.indexOf('--offline');
+  const arg = (name) => {
+    const at = process.argv.indexOf(name);
+    return at > 0 ? process.argv[at + 1] : undefined;
+  };
   try {
-    const r = await build({ offline: i > 0 ? process.argv[i + 1] : undefined });
+    const r = await build({ offline: arg('--offline'), docs: arg('--docs') });
     console.log(`Built Font Fu ${r.version}: ${r.pages} pages, ${r.files} files in dist/.`);
   } catch (e) {
     if (!(e instanceof BuildError)) throw e;

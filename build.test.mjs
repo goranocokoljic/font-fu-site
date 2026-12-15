@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { BuildError, build, deadLinks, fill, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { BuildError, build, deadLinks, fill, lastChange, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
 import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -41,6 +41,12 @@ test('links inside the site that lead nowhere are found', () => {
   assert.deepEqual(dead, ['/ → /gone/']);
 });
 
+test('a page changed with its own words or with the release, whichever is later', () => {
+  assert.equal(lastChange('2026-12-15T10:00:00+01:00', '2026-12-11T12:00:00Z'), '2026-12-15');
+  assert.equal(lastChange('2026-12-01T10:00:00Z', '2026-12-11T12:00:00Z'), '2026-12-11');
+  assert.equal(lastChange(null, '2026-12-11T12:00:00Z'), null);
+});
+
 test('the sample release builds a whole site', async () => {
   const r = await build({ offline: SAMPLE });
   assert.equal(r.version, '1.0.0');
@@ -48,8 +54,23 @@ test('the sample release builds a whole site', async () => {
   const home = await readFile(new URL('index.html', dist), 'utf8');
   assert.match(home, /Version 1\.0\.0 is out/);
   assert.match(home, /releases\/latest\/download\/FontFu-windows-x64\.exe/);
-  assert.match(home, /"@type":"SoftwareApplication"/);
+  const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(home)[1]);
+  assert.equal(data['@type'], 'SoftwareApplication');
+  assert.equal(data.name, 'Font Fu');
+  assert.equal(data.operatingSystem, 'Windows, macOS, Linux');
+  assert.equal(data.applicationCategory, 'DesignApplication');
+  assert.equal(data.offers.price, '0');
+  assert.equal(data.softwareVersion, '1.0.0');
+  assert.equal(data.datePublished, '2026-12-11');
+  assert.equal(data.downloadUrl, 'https://fontfu.app/downloads/');
+  assert.ok(data.license);
   assert.match(home, /<link rel="canonical" href="https:\/\/fontfu\.app\/">/);
+  // The words people search for are in the text, not only in the pictures (aria-hidden).
+  const words = home.replace(/<head>[\s\S]*?<\/head>/, '').replace(/<div class="(?:row__vis|card app|panel|mini)[^>]*aria-hidden="true">[\s\S]*?(?=<h3>|<button|<a |<\/section>)/g, ' ').replace(/<[^>]+>/g, '').toLowerCase();
+  assert.ok(!words.includes('sphinx of black quartz'), 'the pictures are left out');
+  for (const w of ['font manager', 'windows', 'macos', 'linux', 'free', 'open source', 'activate fonts', 'duplicates', 'google fonts', 'language support', 'variable fonts', 'command line', 'mcp server (model context protocol)']) {
+    assert.ok(words.includes(w), `the home page does not say "${w}"`);
+  }
   // The demo's start is a link, so it works without scripts; the script needs the other two.
   assert.match(home, /<a [^>]*href="\/demo\/" data-demo-start>/);
   assert.match(home, /<button type="button" data-demo-leave>Back to the page<\/button>/);

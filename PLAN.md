@@ -45,7 +45,7 @@ Needs: S1; the fixed download addresses (E64.2).
 - [x] the footer of every page has a 'Privacy' link to /privacy/
 - [x] the version and the date under the buttons are written by build.mjs, never by a script in the browser
 - [x] the fonts of the page are served by the site itself (Inter, Space Grotesk, Newsreader and the specimen faces, each with its licence in the repository): the page makes no request to any other host, so 'no tracking' is true of the site too
-- [ ] works from 360 px to 1920 px: the mock-up's sidebar folds away, the grids go to one column, nothing scrolls sideways; text contrast 4.5:1; every control reachable by keyboard with a visible focus; reduced motion respected
+- [x] works from 360 px to 1920 px: the mock-up's sidebar folds away, the grids go to one column, nothing scrolls sideways; text contrast 4.5:1; every control reachable by keyboard with a visible focus; reduced motion respected
 - [x] Lighthouse on the built page, phone profile, without the demo started: performance, accessibility, best practices and SEO each 95 or more; the page without the demo weighs under 600 KB
 
 ### S3. The live demo in the hero
@@ -53,7 +53,7 @@ Needs: S1; the fixed download addresses (E64.2).
 Needs: S2; the demo zip (E64.5).
 
 - [x] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click loads `/demo/` in an iframe of the same origin in that frame; nothing of the demo is requested before the click
-- [ ] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
+- [x] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
 - [x] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
 - [ ] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo
@@ -84,11 +84,11 @@ Needs: S1; the docs zip and the licences file (E64.6).
 Needs: S2 and S4.
 
 - [x] every page has a title and a description of its own, written by hand in one file, a canonical address, `lang`, and one h1; the home page's are 'Font Fu: a free, open-source font manager for Windows, macOS and Linux' and a description of at most 155 characters
-- [ ] the words people search for are on the page as text, not only in pictures: font manager, Windows, macOS, Linux, free, open source, activate fonts, duplicates, Google Fonts, language support, variable fonts, command line, and 'MCP server (Model Context Protocol)' in the section for AI assistants
+- [x] the words people search for are on the page as text, not only in pictures: font manager, Windows, macOS, Linux, free, open source, activate fonts, duplicates, Google Fonts, language support, variable fonts, command line, and 'MCP server (Model Context Protocol)' in the section for AI assistants
 - [x] Open Graph and Twitter card tags on every page with the share image of the canvas (1200 × 630, PNG under 300 KB, made by a script from one HTML file so that it can be made again); the docs pages share one image with the page's title on it
-- [ ] structured data on the home page: `SoftwareApplication` with the name, the three systems, the category, price 0, the version and the release date written by build.mjs, the download address and the licence; it passes Google's rich results test
+- [x] structured data on the home page: `SoftwareApplication` with the name, the three systems, the category, price 0, the version and the release date written by build.mjs, the download address and the licence; it is valid JSON and a test checks these fields. Google's rich results test is not a condition: for an app it asks for user ratings, which Font Fu does not have and does not invent
 - [x] the icons from docs/brand: favicon.svg, a 32 px .ico, the 180 px touch icon and a web manifest with 192 and 512 px; the small sizes use the heavier ff
-- [ ] `sitemap.xml` with every page and the date of its last change, `robots.txt` that allows everything but `/demo/` and names the sitemap; both are written by build.mjs
+- [x] `sitemap.xml` with every page and the date of its last change, `robots.txt` that allows everything but `/demo/` and names the sitemap; both are written by build.mjs
 - [x] the build fails on a page without a title, a description, a canonical address or a share image, and on a link inside the site that leads nowhere
 - [x] the README lists what the owner does once by hand: add the site to Google Search Console and Bing Webmaster Tools and give them the sitemap
 

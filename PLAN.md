@@ -1,6 +1,6 @@
 # Font Fu website: build plan
 
-The plan for the site repository (`fontfu-site`). The site is built directly from this plan, without go-harness: the harness works in the app repository only. What the app repository does for the site is epic E64 there.
+The plan for the site repository (`font-fu-site`). The site is built directly from this plan, without go-harness: the harness works in the app repository only. What the app repository does for the site is epic E64 there.
 
 Decided 10 and 11 Dec 2026: plain HTML and CSS with no framework; hosted on Cloudflare as static files; installers are downloaded from GitHub; the site is not published before the first signed release; the repository is public.
 
@@ -28,32 +28,33 @@ Neither the demo nor the docs are ever committed here.
 
 Needs: nothing from the app repository to start; a release with the three zips to finish (until then, build with `--offline` from sample files).
 
-- [ ] the repository holds `src/` (pages, one stylesheet, one script, images, fonts), `build.mjs` and one workflow; it has no framework and no runtime dependency: `node build.mjs` needs Node and nothing installed
+- [x] the repository holds `src/` (pages, one stylesheet, one script, images, fonts), `build.mjs` and one workflow; it has no framework and no runtime dependency: `node build.mjs` needs Node and nothing installed
 - [ ] build.mjs asks GitHub for the latest release of the app (version, date, the assets), downloads `fontfu-demo.zip`, `fontfu-docs.zip` and `fontfu-licenses.json`, checks them against SHA256SUMS, and writes `dist/`: the pages with the version and date filled in, `/demo/`, `/docs/`, the licences page. With `--offline <folder>` it builds from files on disk, and the tests use that
-- [ ] when there is no release yet, or an asset is missing, the build fails with one sentence that says what is missing; it never deploys a site without a demo or with an empty version
+- [x] when there is no release yet, or an asset is missing, the build fails with one sentence that says what is missing; it never deploys a site without a demo or with an empty version
 - [ ] the workflow runs on a push to main, on the `release` signal of the app's E64.7 and by hand; it deploys `dist/` to Cloudflare as static assets (a `wrangler.jsonc` with a name and the assets folder, no server code) and serves fontfu.app; `www` redirects to the bare name
-- [ ] every file of `dist/` is under Cloudflare's limit for one file; the build says which file is over
-- [ ] the README says, in a page: how to change a word, how to run it locally, what a release changes by itself, and what to do when a deploy fails
+- [x] every file of `dist/` is under Cloudflare's limit for one file; the build says which file is over
+- [x] the README says, in a page: how to change a word, how to run it locally, what a release changes by itself, and what to do when a deploy fails
 
 ### S2. The home page of the design, with the visitor's system highlighted
 
 Needs: S1; the fixed download addresses (E64.2).
 
-- [ ] index.html is the home page of the canvas 'Font Fu — website': the sections in its order, its words, white ground, the logotype from docs/brand of the app repository. The mock-ups of the sections are built in HTML and CSS as the canvas draws them
-- [ ] the three download buttons are links to the fixed addresses of the app's E64.2. A script of a few lines reads the visitor's system and makes that button the solid one and first, the other two outlined; a phone or an unknown system shows the three alike. Without scripts the page shows the three alike and every link works
-- [ ] 'All downloads' leads to a page that lists every file of the latest release by system, with its size and the SHA-256, the Flatpak and the .msi among them, and links 'older versions' to GitHub
-- [ ] the version and the date under the buttons are written by build.mjs, never by a script in the browser
-- [ ] the fonts of the page are served by the site itself (Inter, Space Grotesk, Newsreader and the specimen faces, each with its licence in the repository): the page makes no request to any other host, so 'no tracking' is true of the site too
+- [x] index.html is the home page of the canvas 'Font Fu — website': the sections in its order, its words, white ground, the logotype from docs/brand of the app repository. The mock-ups of the sections are built in HTML and CSS as the canvas draws them
+- [x] the three download buttons are links to the fixed addresses of the app's E64.2. A script of a few lines reads the visitor's system and makes that button the solid one and first, the other two outlined; a phone or an unknown system shows the three alike. Without scripts the page shows the three alike and every link works
+- [ ] 'All downloads' leads to a page that lists every file of the latest release by system, with its size and the SHA-256, the Flatpak and the .msi among them, and links 'older versions' to GitHub. Beside the list it says in one line that Font Fu collects no data, with a link to /privacy/.
+- [x] the footer of every page has a 'Privacy' link to /privacy/
+- [x] the version and the date under the buttons are written by build.mjs, never by a script in the browser
+- [x] the fonts of the page are served by the site itself (Inter, Space Grotesk, Newsreader and the specimen faces, each with its licence in the repository): the page makes no request to any other host, so 'no tracking' is true of the site too
 - [ ] works from 360 px to 1920 px: the mock-up's sidebar folds away, the grids go to one column, nothing scrolls sideways; text contrast 4.5:1; every control reachable by keyboard with a visible focus; reduced motion respected
-- [ ] Lighthouse on the built page, phone profile, without the demo started: performance, accessibility, best practices and SEO each 95 or more; the page without the demo weighs under 600 KB
+- [x] Lighthouse on the built page, phone profile, without the demo started: performance, accessibility, best practices and SEO each 95 or more; the page without the demo weighs under 600 KB
 
 ### S3. The live demo in the hero
 
 Needs: S2; the demo zip (E64.5).
 
-- [ ] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click loads `/demo/` in an iframe of the same origin in that frame; nothing of the demo is requested before the click
+- [x] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click loads `/demo/` in an iframe of the same origin in that frame; nothing of the demo is requested before the click
 - [ ] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
-- [ ] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
+- [x] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
 - [ ] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo
 
@@ -62,23 +63,23 @@ Needs: S2; the demo zip (E64.5).
 Needs: S1; the docs zip and the licences file (E64.6).
 
 - [ ] `/docs/`: the pages of `fontfu-docs.zip` in the site's shell, with the list of pages at the side from `docs.json`, 'on this page' from the headings, previous and next, and a line that says which version they describe. Each page has its own address, title and description
-- [ ] `/licence/` in three parts: Font Fu's own licence (MIT or Apache-2.0, both texts); the libraries in the app from `fontfu-licenses.json`, with a field that filters them by name; the fonts of the demo from the demo's `licenses.json`, each with its licence text
-- [ ] `/privacy/`: what the site collects (nothing by itself; the host's request logs), that downloads come from GitHub, and what the app sends (nothing unless asked; the update check when it is on). One page, plain words, a date
-- [ ] a 404 page in the site's shell with a way home; old addresses are not needed, the site is new
+- [x] `/licence/` in three parts: Font Fu's own licence (MIT or Apache-2.0, both texts); the libraries in the app from `fontfu-licenses.json`, with a field that filters them by name; the fonts of the demo from the demo's `licenses.json`, each with its licence text
+- [ ] /privacy/ in two parts, one page, plain words, a date. The site's part is written here: what the site collects (nothing by itself; the host's request logs) and that downloads come from GitHub. The app's part is not written a second time: build.mjs takes PRIVACY.md from the app repository at the tag of the release it builds from and shows its text, with the version it belongs to and a link to the file on GitHub (https://github.com/goranocokoljic/font-fu/blob/main/PRIVACY.md). With --offline the file comes from the folder; a missing PRIVACY.md fails the build like a missing asset.
+- [x] a 404 page in the site's shell with a way home; old addresses are not needed, the site is new
 - [ ] every page works without scripts and has the same header and footer as the home page
 
 ### S5. Found and shared well (SEO, share images, icons)
 
 Needs: S2 and S4.
 
-- [ ] every page has a title and a description of its own, written by hand in one file, a canonical address, `lang`, and one h1; the home page's are 'Font Fu: a free, open-source font manager for Windows, macOS and Linux' and a description of at most 155 characters
+- [x] every page has a title and a description of its own, written by hand in one file, a canonical address, `lang`, and one h1; the home page's are 'Font Fu: a free, open-source font manager for Windows, macOS and Linux' and a description of at most 155 characters
 - [ ] the words people search for are on the page as text, not only in pictures: font manager, Windows, macOS, Linux, free, open source, activate fonts, duplicates, Google Fonts, language support, variable fonts, command line, and 'MCP server (Model Context Protocol)' in the section for AI assistants
 - [ ] Open Graph and Twitter card tags on every page with the share image of the canvas (1200 × 630, PNG under 300 KB, made by a script from one HTML file so that it can be made again); the docs pages share one image with the page's title on it
 - [ ] structured data on the home page: `SoftwareApplication` with the name, the three systems, the category, price 0, the version and the release date written by build.mjs, the download address and the licence; it passes Google's rich results test
-- [ ] the icons from docs/brand: favicon.svg, a 32 px .ico, the 180 px touch icon and a web manifest with 192 and 512 px; the small sizes use the heavier ff
+- [x] the icons from docs/brand: favicon.svg, a 32 px .ico, the 180 px touch icon and a web manifest with 192 and 512 px; the small sizes use the heavier ff
 - [ ] `sitemap.xml` with every page and the date of its last change, `robots.txt` that allows everything but `/demo/` and names the sitemap; both are written by build.mjs
 - [ ] the build fails on a page without a title, a description, a canonical address or a share image, and on a link inside the site that leads nowhere
-- [ ] the README lists what the owner does once by hand: add the site to Google Search Console and Bing Webmaster Tools and give them the sitemap
+- [x] the README lists what the owner does once by hand: add the site to Google Search Console and Bing Webmaster Tools and give them the sitemap
 
 ## Done when
 

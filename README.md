@@ -3,7 +3,7 @@
 The site at https://fontfu.app. Plain HTML and CSS, one small script, no framework.
 `build.mjs` needs Node 22 and nothing installed.
 
-The plan this follows is in [fontfu-site-plan.md](fontfu-site-plan.md).
+The plan this follows is in [PLAN.md](PLAN.md).
 
 ## How it stays current
 

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { BuildError, build, deadLinks, fill, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { BuildError, build, deadLinks, fill, lastChange, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
 import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -39,6 +39,12 @@ test('links inside the site that lead nowhere are found', () => {
   const pages = new Map([['/', '<a href="/docs/">ok</a> <a href="/gone/">no</a> <a href="https://x.y/z">out</a> <img src="/img/a.svg">']]);
   const dead = deadLinks(pages, new Set(['/docs/index.html', '/img/a.svg']));
   assert.deepEqual(dead, ['/ → /gone/']);
+});
+
+test('a page changed with its own words or with the release, whichever is later', () => {
+  assert.equal(lastChange('2026-12-15T10:00:00+01:00', '2026-12-11T12:00:00Z'), '2026-12-15');
+  assert.equal(lastChange('2026-12-01T10:00:00Z', '2026-12-11T12:00:00Z'), '2026-12-11');
+  assert.equal(lastChange(null, '2026-12-11T12:00:00Z'), null);
 });
 
 test('the sample release builds a whole site', async () => {

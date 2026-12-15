@@ -13,10 +13,12 @@
 // The build stops with one sentence when something is missing. It never writes a site
 // without a demo or with an empty version.
 
+import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { inflateRawSync } from 'node:zlib';
 import { loadShareArt, missingLetters, shareImage } from './share.mjs';
 
@@ -444,6 +446,32 @@ export function deadLinks(pages, files) {
   return dead;
 }
 
+// ---------------------------------------------------------------- the date of a page
+
+/**
+ * The day of the last commit that changed a file, from git. Null when git cannot say:
+ * no git, a file not committed yet, or a clone without its history (the date of the file
+ * itself is no help there, it is the day of the clone).
+ */
+async function committed(file) {
+  const git = async (...args) => (await promisify(execFile)('git', args, { cwd: ROOT })).stdout.trim();
+  try {
+    if ((await git('rev-parse', '--is-shallow-repository')) !== 'false') return null;
+    return (await git('log', '-1', '--format=%cI', '--', file)) || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The day a page last changed: its own words or the release whose version it shows,
+ * whichever is later. Null when the first is not known.
+ */
+export function lastChange(commit, published) {
+  if (!commit) return null;
+  return new Date(Math.max(new Date(commit), new Date(published))).toISOString().slice(0, 10);
+}
+
 // ---------------------------------------------------------------- the build
 
 export async function build({ offline, docs: docsDir } = {}) {
@@ -507,7 +535,7 @@ export async function build({ offline, docs: docsDir } = {}) {
   for (const [file, page] of Object.entries(site.pages)) {
     const content = fill(await readFile(join(SRC, file), 'utf8'), shared);
     emit(page, content, file === 'index.html' ? softwareJsonLd(site, version, published) : '');
-    lastmod.set(page.path, (await stat(join(SRC, file))).mtime.toISOString().slice(0, 10));
+    lastmod.set(page.path, lastChange(await committed(join(SRC, file)), published));
   }
   // The pictures of the docs (`img/…` in the docs folder or zip) are served from /docs/img/.
   for (const [name, data] of docs) {
@@ -534,11 +562,10 @@ export async function build({ offline, docs: docsDir } = {}) {
   }
 
   const indexed = [...out.keys()].filter((p) => p !== '/404.html' && !Object.values(site.pages).find((x) => x.path === p)?.noindex);
-  const today = published.slice(0, 10);
   await writeFile(
     join(DIST, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${indexed
-      .map((p) => `  <url><loc>${site.url}${p}</loc><lastmod>${lastmod.get(p) ?? today}</lastmod></url>`)
+      .map((p) => `  <url><loc>${site.url}${p}</loc>${lastmod.get(p) ? `<lastmod>${lastmod.get(p)}</lastmod>` : ''}</url>`)
       .join('\n')}\n</urlset>\n`,
   );
   await writeFile(join(DIST, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: /demo/\n\nSitemap: ${site.url}/sitemap.xml\n`);

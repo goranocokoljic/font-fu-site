@@ -70,6 +70,12 @@ in its `img/` folder are served from `/docs/img/`. The
 groups and their order are `WEB_GROUPS` in `scripts/docs/build-web.mjs` of the app
 repository. `.docs/` is not committed.
 
+## Dates in the sitemap
+
+`sitemap.xml` gives each page the day of its last commit, or the day of the release when
+that is later. The build asks git. Without git, or in a clone without its history, the
+pages of `src/` have no date there; nothing else changes.
+
 ## What the build checks
 
 It stops, with one sentence, when: the release has no version, a download file the

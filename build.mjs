@@ -18,6 +18,7 @@ import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from 'node:fs/promi
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inflateRawSync } from 'node:zlib';
+import { loadShareArt, missingLetters, shareImage } from './share.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const SRC = join(ROOT, 'src');
@@ -398,6 +399,7 @@ export function docsPages(docs, version) {
   const pages = [
     {
       path: '/docs/',
+      image: '/img/docs.png',
       title: 'Docs',
       description: 'How to install Font Fu, set it up and use it: every page of the Font Fu documentation.',
       content: `<div class="wrap plain"><h1>Docs</h1><p>Everything about Font Fu ${esc(version)}, from the installer to the command line. New here? Start with <a href="${url(order[0])}">${esc(order[0].title)}</a>.</p>\n${home}</div>`,
@@ -409,6 +411,7 @@ export function docsPages(docs, version) {
     const next = i < order.length - 1 ? `<a href="${url(order[i + 1])}">${esc(order[i + 1].title)} →</a>` : '<span></span>';
     pages.push({
       path: url(p),
+      image: `/img/docs/${p.slug}.png`,
       title: p.title,
       description: p.description || `${p.title}: how it works in Font Fu, the free font manager for Windows, macOS and Linux.`,
       content: `<div class="wrap plain"><div class="docs"><nav class="docs__nav" aria-label="Docs">\n<a href="/docs/">All docs</a>\n${nav(p)}\n</nav><article class="docs__body">\n${withContents(body, p.headings)}\n<p class="fine">These pages describe Font Fu ${esc(version)}.</p><div class="docs__pager">${prev}${next}</div></article></div></div>`,
@@ -513,7 +516,13 @@ export async function build({ offline, docs: docsDir } = {}) {
     await mkdir(dirname(to), { recursive: true });
     await writeFile(to, data);
   }
+  // Every docs page has its own share picture: one design, with the page's title on it.
+  const art = await loadShareArt(join(SRC, 'share'));
   for (const page of docsPages(docs, version)) {
+    const missing = missingLetters(art, page.title);
+    if (missing.length) fail(`The share image of ${page.path} cannot show "${missing.join('')}" of the title (see tools/share-docs.html).`);
+    await mkdir(dirname(join(DIST, page.image)), { recursive: true });
+    await writeFile(join(DIST, page.image), shareImage(art, page.title));
     emit(page, page.content);
     lastmod.set(page.path, published.slice(0, 10));
   }
@@ -536,7 +545,10 @@ export async function build({ offline, docs: docsDir } = {}) {
   await writeFile(join(DIST, '_headers'), '/demo/*\n  X-Robots-Tag: noindex\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n');
 
   const files = new Set(await walk(DIST));
-  if (!files.has(site.share_image)) fail(`The share image ${site.share_image} is missing (see tools/share.html).`);
+  for (const [path, html] of out) {
+    const image = /<meta property="og:image" content="([^"]+)">/.exec(html)?.[1].slice(site.url.length);
+    if (!files.has(image)) fail(`The share image ${image} of ${path} is missing (see tools/share.html).`);
+  }
   const dead = deadLinks(out, files);
   if (dead.length) fail(`Links inside the site that lead nowhere:\n  ${dead.join('\n  ')}`);
   for (const f of files) {

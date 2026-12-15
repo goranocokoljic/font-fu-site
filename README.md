@@ -75,7 +75,7 @@ repository. `.docs/` is not committed.
 It stops, with one sentence, when: the release has no version, a download file the
 buttons point at is missing, the app has no `PRIVACY.md` at the tag of the release or it
 uses Markdown that the build does not read, a zip does not match its SHA-256, a page has no title or
-description, a link inside the site leads nowhere, the share image is missing, or a file
+description, a link inside the site leads nowhere, the share image of a page is missing, or a file
 is over 25 MB (the host's limit for one file).
 
 ## What a release must contain
@@ -111,6 +111,11 @@ Cloudflare step is about the token or the account, not the site.
 - The logo and icons come from `docs/brand/` of the app repository.
 - The share image `src/img/share.png` is made from `tools/share.html`; the command is
   at the top of that file.
+- The share images of the docs pages are made by the build (`share.mjs`): one picture with
+  the title of the page written on it. The picture and the letters are in `src/share/`; after
+  a change to `tools/share-docs.html`, make them again with
+  `node tools/share-docs.mjs <path of chrome>`. The letters are those of English and western
+  European titles; the build stops at a title with any other.
 - The fonts in `src/fonts/` are subsets (only the characters the site uses) of Inter,
   Space Grotesk, Newsreader, Fraunces, Cormorant, Bricolage Grotesque and JetBrains Mono,
   all under the SIL Open Font License; the licence texts are in `src/fonts/licenses/`.

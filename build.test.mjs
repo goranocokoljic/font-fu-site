@@ -4,7 +4,9 @@ import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { BuildError, build, deadLinks, fill, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 
@@ -70,6 +72,15 @@ test('the sample release builds a whole site', async () => {
   assert.match(privacy, /<h2>Font Fu privacy policy<\/h2>/);
   assert.match(privacy, /policy of Font Fu 1\.0\.0\. The newest text is <a href="https:\/\/github\.com\/goranocokoljic\/font-fu\/blob\/main\/PRIVACY\.md">/);
   assert.doesNotMatch(privacy, /Telemetry/);
+  assert.match(home, /og:image" content="https:\/\/fontfu\.app\/img\/share\.png"/);
+  assert.match(doc, /og:image" content="https:\/\/fontfu\.app\/img\/docs\/install\.png"/);
+  const pictures = await Promise.all(['img/docs.png', 'img/docs/install.png', 'img/docs/activation.png'].map((f) => readFile(new URL(f, dist))));
+  for (const picture of pictures) {
+    const { width, height } = readPng(picture);
+    assert.deepEqual([width, height], [1200, 630]);
+    assert.ok(picture.length < 300 * 1024);
+  }
+  assert.ok(!pictures[1].equals(pictures[2]), 'each page has its own title on the picture');
   assert.doesNotMatch(map, /404|\/demo\//);
   assert.match(await readFile(new URL('robots.txt', dist), 'utf8'), /Disallow: \/demo\//);
   const downloads = await readFile(new URL('downloads/index.html', dist), 'utf8');
@@ -162,4 +173,23 @@ test('online, the files come from the latest release and PRIVACY.md from its tag
   assert.ok(asked.includes('https://api.github.com/repos/goranocokoljic/font-fu/releases/latest'));
   assert.ok(asked.includes('https://github.com/goranocokoljic/font-fu/releases/download/v1.0.0/fontfu-demo.zip'));
   assert.ok(asked.includes('https://raw.githubusercontent.com/goranocokoljic/font-fu/v1.0.0/PRIVACY.md'));
+});
+
+test('a PNG that is written reads back the same', () => {
+  const data = Buffer.from(Array.from({ length: 4 * 3 * 3 }, (_, i) => (i * 37) % 256));
+  const back = readPng(writePng({ width: 4, height: 3, data }));
+  assert.deepEqual([back.width, back.height, back.channels], [4, 3, 3]);
+  assert.ok(back.data.equals(data));
+});
+
+test('the title on a share picture breaks into lines, and a very long one is cut', async () => {
+  const art = await loadShareArt(fileURLToPath(new URL('./src/share/', import.meta.url)));
+  assert.deepEqual(titleLines(art, 'Docs'), ['Docs']);
+  assert.deepEqual(titleLines(art, 'Plugins for Adobe apps'), ['Plugins for Adobe', 'apps']);
+  const long = titleLines(art, 'A title that goes on and on and on, far longer than any page of the docs will ever need');
+  assert.equal(long.length, 3);
+  assert.match(long[2], /…$/);
+  assert.match(titleLines(art, 'W'.repeat(60))[0], /^W+…$/);
+  assert.ok(shareImage(art, 'W'.repeat(60)).length > 0);
+  assert.deepEqual(missingLetters(art, 'Fonts 漢字'), ['漢', '字']);
 });

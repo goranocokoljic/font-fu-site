@@ -58,7 +58,9 @@ test('the sample release builds a whole site', async () => {
   assert.match(await readFile(new URL('docs/index.html', dist), 'utf8'), /<h2>Using fonts<\/h2>/);
   assert.doesNotMatch(map, /404|\/demo\//);
   assert.match(await readFile(new URL('robots.txt', dist), 'utf8'), /Disallow: \/demo\//);
-  assert.match(await readFile(new URL('downloads/index.html', dist), 'utf8'), /font-fu_1\.0\.0_linux_x86_64\.flatpak/);
+  const downloads = await readFile(new URL('downloads/index.html', dist), 'utf8');
+  assert.match(downloads, /font-fu_1\.0\.0_linux_x86_64\.flatpak/);
+  assert.match(downloads, /collects no data about you: see <a href="\/privacy\/">/);
 });
 
 test('the docs can come from a folder in place of the release', async () => {

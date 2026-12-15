@@ -41,7 +41,7 @@ Needs: S1; the fixed download addresses (E64.2).
 
 - [x] index.html is the home page of the canvas 'Font Fu — website': the sections in its order, its words, white ground, the logotype from docs/brand of the app repository. The mock-ups of the sections are built in HTML and CSS as the canvas draws them
 - [x] the three download buttons are links to the fixed addresses of the app's E64.2. A script of a few lines reads the visitor's system and makes that button the solid one and first, the other two outlined; a phone or an unknown system shows the three alike. Without scripts the page shows the three alike and every link works
-- [ ] 'All downloads' leads to a page that lists every file of the latest release by system, with its size and the SHA-256, the Flatpak and the .msi among them, and links 'older versions' to GitHub. Beside the list it says in one line that Font Fu collects no data, with a link to /privacy/.
+- [x] 'All downloads' leads to a page that lists every file of the latest release by system, with its size and the SHA-256, the Flatpak and the .msi among them, and links 'older versions' to GitHub. Beside the list it says in one line that Font Fu collects no data, with a link to /privacy/.
 - [x] the footer of every page has a 'Privacy' link to /privacy/
 - [x] the version and the date under the buttons are written by build.mjs, never by a script in the browser
 - [x] the fonts of the page are served by the site itself (Inter, Space Grotesk, Newsreader and the specimen faces, each with its licence in the repository): the page makes no request to any other host, so 'no tracking' is true of the site too

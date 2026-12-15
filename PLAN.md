@@ -45,7 +45,7 @@ Needs: S1; the fixed download addresses (E64.2).
 - [x] the footer of every page has a 'Privacy' link to /privacy/
 - [x] the version and the date under the buttons are written by build.mjs, never by a script in the browser
 - [x] the fonts of the page are served by the site itself (Inter, Space Grotesk, Newsreader and the specimen faces, each with its licence in the repository): the page makes no request to any other host, so 'no tracking' is true of the site too
-- [ ] works from 360 px to 1920 px: the mock-up's sidebar folds away, the grids go to one column, nothing scrolls sideways; text contrast 4.5:1; every control reachable by keyboard with a visible focus; reduced motion respected
+- [x] works from 360 px to 1920 px: the mock-up's sidebar folds away, the grids go to one column, nothing scrolls sideways; text contrast 4.5:1; every control reachable by keyboard with a visible focus; reduced motion respected
 - [x] Lighthouse on the built page, phone profile, without the demo started: performance, accessibility, best practices and SEO each 95 or more; the page without the demo weighs under 600 KB
 
 ### S3. The live demo in the hero

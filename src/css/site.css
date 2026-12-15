@@ -255,6 +255,7 @@ h1, h2, h3, p { margin: 0; }
 .free h3 { font: 600 22px/1.25 var(--display); letter-spacing: -0.015em; margin-bottom: 6px; }
 .free p { font-size: 15px; color: var(--muted); }
 .cta { background: var(--lav); border-radius: 32px; padding: 72px 24px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 26px; margin-bottom: 120px; }
+.cta .h2 em, .panel--lav .letters__big .is-pick { color: var(--purple-text); } /* --purple is under 4.5:1 on this ground */
 .cta img { width: 96px; height: 96px; }
 .cta .lead { max-width: 30em; }
 

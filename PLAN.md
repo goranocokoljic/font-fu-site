@@ -58,6 +58,17 @@ Needs: S2; the demo zip (E64.5).
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
 - [ ] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo
 
+The keyboard item, what is done and what waits (15 Dec 2026). The site's side is done: keys pressed in the frame stay in the frame and the page passes none on; 'Back to the page' beside the frame takes the focus; and the page listens for the message below. The item stays open until the demo does its side, because only the demo knows when nothing in it is open. In the app repository, in the demo build only (E64.5), the demo must do this:
+
+1. Listen for `keydown` on its own `window`, in the bubble phase, so that every panel, menu, dialog and field sees the key first.
+2. Act only when all of this is true: the key is `Escape` with no modifier; `event.defaultPrevented` is false; `event.isComposing` is false; no dialog, sheet, menu, panel, page over the list or drag was open when the key went down; the focus is not in a text field. An Esc that closes or empties something does only that; the next Esc leaves.
+3. Then call `window.parent.postMessage({ type: 'fontfu-demo:leave' }, window.location.origin)`, once for each key press (not when `event.repeat` is true).
+4. Do nothing of this when `window.parent === window`, that is, when the demo is open in its own tab.
+5. Add its shortcut listeners to its own `window` or `document` only, never to `window.parent` or `window.top`, and not take the focus by itself after it has sent the message.
+6. Let Tab go out of the frame after its last control and Shift+Tab before its first one, when no dialog is open.
+
+The page answers the message by putting the focus on 'Back to the page'. It takes the message only from the demo's own frame and its own address. When a release has this demo: check it in a browser, add 'Press Esc to leave the demo' to the line above the frame, and tick the item.
+
 ### S4. Docs, Licences, Privacy and the page for a missing address
 
 Needs: S1; the docs zip and the licences file (E64.6).
@@ -66,7 +77,7 @@ Needs: S1; the docs zip and the licences file (E64.6).
 - [x] `/licence/` in three parts: Font Fu's own licence (MIT or Apache-2.0, both texts); the libraries in the app from `fontfu-licenses.json`, with a field that filters them by name; the fonts of the demo from the demo's `licenses.json`, each with its licence text
 - [x] /privacy/ in two parts, one page, plain words, a date. The site's part is written here: what the site collects (nothing by itself; the host's request logs) and that downloads come from GitHub. The app's part is not written a second time: build.mjs takes PRIVACY.md from the app repository at the tag of the release it builds from and shows its text, with the version it belongs to and a link to the file on GitHub (https://github.com/goranocokoljic/font-fu/blob/main/PRIVACY.md). With --offline the file comes from the folder; a missing PRIVACY.md fails the build like a missing asset.
 - [x] a 404 page in the site's shell with a way home; old addresses are not needed, the site is new
-- [ ] every page works without scripts and has the same header and footer as the home page
+- [x] every page works without scripts and has the same header and footer as the home page
 
 ### S5. Found and shared well (SEO, share images, icons)
 

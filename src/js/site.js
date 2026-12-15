@@ -25,7 +25,11 @@
     });
   }
 
-  // --- the live demo: nothing of it is requested before the click.
+  // --- the live demo: nothing of it is requested before the click. Without this script the
+  // start button is a plain link to /demo/.
+  // The demo hears its keyboard shortcuts only while the focus is inside its frame: keys
+  // pressed there stay there, and this page passes none on. The focus comes back to the page
+  // with 'Back to the page', or when the demo asks for it (Esc at its top level; PLAN.md, S3).
   var demo = document.querySelector('[data-demo]');
   if (demo) {
     var frame = demo.querySelector('.demo__frame');
@@ -41,7 +45,20 @@
       demo.classList.add('is-live');
       f.focus();
     };
-    if (start) start.addEventListener('click', load);
+    if (start) start.addEventListener('click', function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as for any link
+      e.preventDefault();
+      load();
+    });
+    var leave = demo.querySelector('[data-demo-leave]');
+    if (leave) {
+      leave.addEventListener('click', function () { leave.focus(); }); // Safari does not focus a clicked button
+      window.addEventListener('message', function (e) {
+        var f = frame.querySelector('iframe');
+        if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+        if (e.data && e.data.type === 'fontfu-demo:leave') leave.focus();
+      });
+    }
     var reset = demo.querySelector('[data-demo-reset]');
     if (reset) reset.addEventListener('click', function (e) { e.preventDefault(); load(); });
   }

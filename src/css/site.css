@@ -91,6 +91,8 @@ h1, h2, h3, p { margin: 0; }
 .demo__frame iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -32px rgba(23, 21, 26, 0.28); background: var(--white); }
 .demo__start { position: absolute; inset: 0; margin: auto; height: 56px; width: max-content; box-shadow: 0 12px 30px -10px rgba(23, 21, 26, 0.5); }
 .demo__tools { display: none; justify-content: center; gap: 20px; font-size: 14px; }
+.demo__tools button { padding: 0; border: 0; background: none; font: inherit; color: var(--purple-text); text-decoration: underline; cursor: pointer; }
+.demo__tools button:hover { color: var(--purple-ink); }
 .demo.is-live .demo__tools { display: flex; }
 .demo.is-live .demo__poster, .demo.is-live .demo__start { display: none; }
 .no-demo .demo__start, .no-demo .demo__bar { display: none; }

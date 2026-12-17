@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { BuildError, build, deadLinks, fill, lastChange, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { BuildError, build, visitCounter, deadLinks, fill, lastChange, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { countDownloads, table } from './tools/downloads.mjs';
 import { POSTER } from './tools/poster.mjs';
 import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
@@ -244,4 +245,57 @@ test('the title on a share picture breaks into lines, and a very long one is cut
   assert.match(titleLines(art, 'W'.repeat(60))[0], /^W+…$/);
   assert.ok(shareImage(art, 'W'.repeat(60)).length > 0);
   assert.deepEqual(missingLetters(art, 'Fonts 漢字'), ['漢', '字']);
+});
+
+test('without a token the site counts nothing and says so; with one, every page carries the counter and Privacy describes it', async () => {
+  const dist = new URL('./dist/', import.meta.url);
+  await build({ offline: SAMPLE, visitToken: '' });
+  for (const page of ['index.html', 'privacy/index.html', 'docs/index.html']) {
+    assert.doesNotMatch(await readFile(new URL(page, dist), 'utf8'), /cloudflareinsights|googletagmanager|google-analytics/);
+  }
+  assert.match(await readFile(new URL('privacy/index.html', dist), 'utf8'), /The site has no analytics, no cookies/);
+
+  const token = '0123456789abcdef0123456789abcdef';
+  await build({ offline: SAMPLE, visitToken: token });
+  const pages = ['index.html', 'downloads/index.html', 'privacy/index.html', 'licence/index.html', 'docs/index.html', '404.html'];
+  for (const page of pages) {
+    const html = await readFile(new URL(page, dist), 'utf8');
+    assert.equal(html.split(`<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${token}"}'></script>`).length, 2, `${page} carries the counter once`);
+    // The counter is the only thing a page loads from another address.
+    const outside = [...html.matchAll(/<(?:script|img|link|iframe)\b[^>]*?(?:src|href)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://fontfu.app'));
+    assert.deepEqual(outside, ['https://static.cloudflareinsights.com/beacon.min.js'], page);
+  }
+  const privacy = await readFile(new URL('privacy/index.html', dist), 'utf8');
+  assert.match(privacy, /counts visits with Cloudflare Web Analytics/);
+  assert.doesNotMatch(privacy, /has no analytics/);
+  // The demo is the app's own build: the site adds nothing to it.
+  assert.doesNotMatch(await readFile(new URL('demo/index.html', dist), 'utf8'), /cloudflareinsights/);
+
+  assert.throws(() => visitCounter({ visit_counter: { cloudflare_token: 'G-ABC123' } }), (e) => e instanceof BuildError && /not a Cloudflare Web Analytics token/.test(e.message));
+  await build({ offline: SAMPLE }); // leave dist/ as site.json says
+});
+
+test("downloads by system: the site's buttons apart from the other installers, drafts and inner files left out", async () => {
+  const site = JSON.parse(await readFile(new URL('./src/site.json', import.meta.url), 'utf8'));
+  const asset = (name, download_count) => ({ name, download_count });
+  const releases = [
+    {
+      tag_name: 'v1.0.1',
+      published_at: '2026-12-20T10:00:00Z',
+      assets: [asset('FontFu-windows-x64.exe', 40), asset('FontFu-linux-x86_64.AppImage', 7), asset('font-fu_1.0.1_windows_x64.exe', 300), asset('font-fu_1.0.1_windows_x64.exe.sig', 300), asset('latest.json', 900), asset('fontfu-demo.zip', 3)],
+    },
+    {
+      tag_name: 'v1.0.0',
+      published_at: '2026-12-17T20:00:00Z',
+      assets: [asset('FontFu-windows-x64.exe', 100), asset('FontFu-macos.dmg', 9), asset('FontFu-linux-x86_64.AppImage', 20), asset('font-fu_1.0.0_windows_x64.msi', 5), asset('font-fu_1.0.0_linux_x86_64.flatpak', 4), asset('SHA256SUMS', 50)],
+    },
+    { tag_name: 'v1.1.0', draft: true, assets: [asset('FontFu-windows-x64.exe', 999)] },
+  ];
+  const counts = countDownloads(releases, site);
+  assert.deepEqual(counts.total.buttons, { windows: 140, macos: 9, linux: 27 });
+  assert.deepEqual(counts.total.other, { windows: 305, macos: 0, linux: 4 });
+  assert.deepEqual(counts.releases.map((r) => [r.version, r.date, r.buttons.windows]), [['v1.0.1', '2026-12-20', 40], ['v1.0.0', '2026-12-17', 100]]);
+  const text = table(counts, site);
+  assert.match(text, /From the site's buttons\n\s+Windows\s+macOS\s+Linux\s+Total/);
+  assert.match(text, /all releases\s+140\s+9\s+27\s+176/);
 });

@@ -41,6 +41,35 @@ download files. Styles are in `src/css/site.css`.
 Values the build fills in: `{{version}}`, `{{date}}`, `{{downloads}}` (the three
 buttons), `{{repo_url}}`, `{{release_url}}`.
 
+## Visits and downloads
+
+**Visits** are counted by Cloudflare Web Analytics, which uses no cookies, so the site needs
+no consent banner. It is off until `src/site.json` has the token:
+
+```
+"visit_counter": { "cloudflare_token": "…32 characters…" }
+```
+
+To get the token: Cloudflare dashboard → Web Analytics → Add a site → `fontfu.app`. Then
+open Manage site, choose "Enable with JS Snippet installation" (so that Cloudflare does not
+also add the script by itself, which would count every visit twice), and copy the value of
+`token` from the snippet it shows. The token is not a secret: it is in every page.
+
+With a token, every page carries Cloudflare's one script and the Privacy page describes it.
+With an empty token the site counts nothing and the Privacy page says that instead. The
+numbers are in the Cloudflare dashboard under Web Analytics.
+
+**Downloads by system** are not measured on the site at all. GitHub counts every download
+of every file of a release:
+
+```
+node tools/downloads.mjs
+```
+
+"From the site's buttons" is the count of the three files with fixed names, which only
+this site links to: the clicks on a download button that led to a download. It needs no
+token for a few runs an hour; set `GITHUB_TOKEN` to run it more often.
+
 ## A system that is not ready yet
 
 A download that should not be offered yet is marked in `src/site.json`:

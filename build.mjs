@@ -257,6 +257,30 @@ function downloadButtons(site) {
   return `<div class="downloads" data-downloads>\n${links}${note}\n</div>`;
 }
 
+/**
+ * Counting visits, without cookies: Cloudflare Web Analytics, when site.json has its token.
+ * Returns the line for the head of every page and the paragraphs of the Privacy page, so
+ * that the page always says what the site does. Without a token the site counts nothing.
+ */
+export function visitCounter(site) {
+  const token = site.visit_counter?.cloudflare_token ?? '';
+  if (token === '') {
+    return {
+      head: '',
+      words: `  <p>The site has no analytics, no cookies, no advertising and no forms. Its pages, fonts and pictures all come from this address; nothing is loaded from another company's servers.</p>`,
+    };
+  }
+  if (!/^[0-9a-f]{32}$/.test(token)) fail('site.json: visit_counter.cloudflare_token is not a Cloudflare Web Analytics token (32 characters, 0-9 and a-f).');
+  return {
+    head: `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${token}"}'></script>\n`,
+    words: [
+      `  <p>The site has no cookies, no advertising and no forms, and it does not follow you from page to page or to other sites.</p>`,
+      `  <p>It counts visits with Cloudflare Web Analytics, from the company that also hosts the site. One small script from Cloudflare tells it that a page was opened: which page, the page that linked to it, the kind of browser and system, the country, and how fast the page loaded. It stores nothing in your browser and does not recognise you on a later visit. <a href="https://www.cloudflare.com/web-analytics/">Cloudflare describes it here</a>. A content blocker that stops the script changes nothing on the site.</p>`,
+      `  <p>That script is the only thing loaded from another address. The pages, fonts and pictures all come from this one, and there is no Google Analytics and no advertising network.</p>`,
+    ].join('\n'),
+  };
+}
+
 function headOf(site, page, extra = '') {
   const url = site.url + page.path;
   const image = site.url + (page.image ?? site.share_image);
@@ -487,10 +511,11 @@ export function lastChange(commit, published) {
 
 // ---------------------------------------------------------------- the build
 
-export async function build({ offline, docs: docsDir, comingSoon: soonSystems } = {}) {
+export async function build({ offline, docs: docsDir, comingSoon: soonSystems, visitToken } = {}) {
   const site = JSON.parse(await readFile(join(SRC, 'site.json'), 'utf8'));
   // The tests say which systems are coming soon; otherwise site.json does.
   if (soonSystems) for (const [os, d] of Object.entries(site.downloads)) d.coming_soon = soonSystems.includes(os);
+  if (visitToken !== undefined) site.visit_counter = { cloudflare_token: visitToken }; // the tests
   const release = await loadRelease(site, offline);
   const { meta } = release;
   const version = String(meta.tag_name ?? '').replace(/^v/, '');
@@ -529,6 +554,7 @@ export async function build({ offline, docs: docsDir, comingSoon: soonSystems } 
   }
 
   const layout = await readFile(join(SRC, '_layout.html'), 'utf8');
+  const counter = visitCounter(site);
   const shared = {
     version: esc(version),
     date: formatDate(published),
@@ -538,6 +564,8 @@ export async function build({ offline, docs: docsDir, comingSoon: soonSystems } 
     downloads: downloadButtons(site),
     download_list: downloadsPage(site, meta, sums),
     app_privacy: privacy,
+    visit_counter: counter.head,
+    site_counting: counter.words,
     year: String(new Date(published).getUTCFullYear()),
     ...licencePage(own, libraries, demoFonts),
   };

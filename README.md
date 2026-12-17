@@ -44,20 +44,23 @@ buttons), `{{repo_url}}`, `{{release_url}}`.
 ## Visits and downloads
 
 **Visits** are counted by Cloudflare Web Analytics, which uses no cookies, so the site needs
-no consent banner. It is off until `src/site.json` has the token:
+no consent banner. `src/site.json` says how it is switched on, and the Privacy page follows:
 
 ```
-"visit_counter": { "cloudflare_token": "…32 characters…" }
+"visit_counter": { "cloudflare": "automatic" }
 ```
 
-To get the token: Cloudflare dashboard → Web Analytics → Add a site → `fontfu.app`. Then
-open Manage site, choose "Enable with JS Snippet installation" (so that Cloudflare does not
-also add the script by itself, which would count every visit twice), and copy the value of
-`token` from the snippet it shows. The token is not a secret: it is in every page.
+- `"cloudflare": "automatic"` (as now): Cloudflare adds its script to every page by itself.
+  That is its own setting for the domain (dashboard → Web Analytics → `fontfu.app` → Manage
+  site); the build adds nothing. Requests to `/cdn-cgi/rum` in the domain's traffic are that
+  script reporting.
+- `"cloudflare_token": "…32 characters…"`: the build adds the script itself. Use this only
+  after choosing "Enable with JS Snippet installation" in Manage site, or every visit is
+  counted twice. The build refuses to have both.
+- `{}`: the site counts nothing. Switch it off in Manage site too.
 
-With a token, every page carries Cloudflare's one script and the Privacy page describes it.
-With an empty token the site counts nothing and the Privacy page says that instead. The
-numbers are in the Cloudflare dashboard under Web Analytics.
+The numbers are in the Cloudflare dashboard under Web Analytics. The domain's own Analytics
+page is something else: it counts every request at Cloudflare's servers, bots included.
 
 **Downloads by system** are not measured on the site at all. GitHub counts every download
 of every file of a release:

@@ -247,16 +247,16 @@ test('the title on a share picture breaks into lines, and a very long one is cut
   assert.deepEqual(missingLetters(art, 'Fonts 漢字'), ['漢', '字']);
 });
 
-test('without a token the site counts nothing and says so; with one, every page carries the counter and Privacy describes it', async () => {
+test('the visit counter: off, added by the build with a token, or added by Cloudflare; Privacy says which', async () => {
   const dist = new URL('./dist/', import.meta.url);
-  await build({ offline: SAMPLE, visitToken: '' });
+  await build({ offline: SAMPLE, visitCounter: {} });
   for (const page of ['index.html', 'privacy/index.html', 'docs/index.html']) {
     assert.doesNotMatch(await readFile(new URL(page, dist), 'utf8'), /cloudflareinsights|googletagmanager|google-analytics/);
   }
   assert.match(await readFile(new URL('privacy/index.html', dist), 'utf8'), /The site has no analytics, no cookies/);
 
   const token = '0123456789abcdef0123456789abcdef';
-  await build({ offline: SAMPLE, visitToken: token });
+  await build({ offline: SAMPLE, visitCounter: { cloudflare_token: token } });
   const pages = ['index.html', 'downloads/index.html', 'privacy/index.html', 'licence/index.html', 'docs/index.html', '404.html'];
   for (const page of pages) {
     const html = await readFile(new URL(page, dist), 'utf8');
@@ -270,6 +270,12 @@ test('without a token the site counts nothing and says so; with one, every page 
   assert.doesNotMatch(privacy, /has no analytics/);
   // The demo is the app's own build: the site adds nothing to it.
   assert.doesNotMatch(await readFile(new URL('demo/index.html', dist), 'utf8'), /cloudflareinsights/);
+
+  // Automatic: Cloudflare adds the script by itself, so the build adds none, and Privacy still says what is counted.
+  await build({ offline: SAMPLE, visitCounter: { cloudflare: 'automatic' } });
+  assert.doesNotMatch(await readFile(new URL('index.html', dist), 'utf8'), /cloudflareinsights/);
+  assert.match(await readFile(new URL('privacy/index.html', dist), 'utf8'), /counts visits with Cloudflare Web Analytics/);
+  assert.throws(() => visitCounter({ visit_counter: { cloudflare: 'automatic', cloudflare_token: token } }), (e) => e instanceof BuildError && /counted twice/.test(e.message));
 
   assert.throws(() => visitCounter({ visit_counter: { cloudflare_token: 'G-ABC123' } }), (e) => e instanceof BuildError && /not a Cloudflare Web Analytics token/.test(e.message));
   await build({ offline: SAMPLE }); // leave dist/ as site.json says

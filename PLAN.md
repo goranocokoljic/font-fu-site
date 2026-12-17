@@ -6,6 +6,8 @@ Decided 10 and 11 Dec 2026: plain HTML and CSS with no framework; hosted on Clou
 
 Added 17 Dec 2026, the day of the first release: the macOS build is not signed yet (the Apple enrolment is open), so macOS is marked `coming_soon` in `src/site.json`: its button is not a link and none of its files is listed. The mark is removed when a release carries a signed and notarised macOS build.
 
+Added 17 Dec 2026: visits are counted without cookies by Cloudflare Web Analytics (one script from Cloudflare, which Cloudflare adds to the pages by itself; `src/site.json` records that it is on), and downloads by system are read from GitHub's own counts (`tools/downloads.mjs`). Google Analytics and Tag Manager were considered and left out: they need cookies and a consent banner. This is the one exception to S2's 'no request to any other host'; the Privacy page says so, and a test keeps it the only one.
+
 Design: the canvas 'Font Fu — website' (home page and share image).
 
 ## How the site stays current

@@ -3,6 +3,7 @@
   "url": "https://fontfu.app",
   "app_repo": "goranocokoljic/font-fu",
   "share_image": "/img/share.png",
+  "visit_counter": { "cloudflare": "automatic" },
   "downloads": {
     "windows": { "label": "Windows", "file": "FontFu-windows-x64.exe" },
     "macos": { "label": "macOS", "file": "FontFu-macos.dmg", "coming_soon": true },

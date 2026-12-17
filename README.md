@@ -41,6 +41,38 @@ download files. Styles are in `src/css/site.css`.
 Values the build fills in: `{{version}}`, `{{date}}`, `{{downloads}}` (the three
 buttons), `{{repo_url}}`, `{{release_url}}`.
 
+## Visits and downloads
+
+**Visits** are counted by Cloudflare Web Analytics, which uses no cookies, so the site needs
+no consent banner. `src/site.json` says how it is switched on, and the Privacy page follows:
+
+```
+"visit_counter": { "cloudflare": "automatic" }
+```
+
+- `"cloudflare": "automatic"` (as now): Cloudflare adds its script to every page by itself.
+  That is its own setting for the domain (dashboard → Web Analytics → `fontfu.app` → Manage
+  site); the build adds nothing. Requests to `/cdn-cgi/rum` in the domain's traffic are that
+  script reporting.
+- `"cloudflare_token": "…32 characters…"`: the build adds the script itself. Use this only
+  after choosing "Enable with JS Snippet installation" in Manage site, or every visit is
+  counted twice. The build refuses to have both.
+- `{}`: the site counts nothing. Switch it off in Manage site too.
+
+The numbers are in the Cloudflare dashboard under Web Analytics. The domain's own Analytics
+page is something else: it counts every request at Cloudflare's servers, bots included.
+
+**Downloads by system** are not measured on the site at all. GitHub counts every download
+of every file of a release:
+
+```
+node tools/downloads.mjs
+```
+
+"From the site's buttons" is the count of the three files with fixed names, which only
+this site links to: the clicks on a download button that led to a download. It needs no
+token for a few runs an hour; set `GITHUB_TOKEN` to run it more often.
+
 ## A system that is not ready yet
 
 A download that should not be offered yet is marked in `src/site.json`:

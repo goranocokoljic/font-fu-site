@@ -235,15 +235,26 @@ async function need(release, sums, name) {
 const ICON =
   '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10"/><path d="M5.5 9 10 13.5 14.5 9"/><path d="M4 16.5h12"/></svg>';
 
+/** A system whose download is not offered yet: `"coming_soon": true` at its entry in site.json. */
+const offered = (site) => Object.entries(site.downloads).filter(([, d]) => !d.coming_soon);
+const comingSoon = (site) => Object.entries(site.downloads).filter(([, d]) => d.coming_soon);
+const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
 function downloadButtons(site) {
   const base = `https://github.com/${site.app_repo}/releases/latest/download/`;
   const links = Object.entries(site.downloads)
-    .map(
-      ([os, d]) =>
-        `<a class="btn btn--outline" data-os="${os}" href="${base}${encodeURIComponent(d.file)}" aria-label="Download Font Fu for ${esc(d.label)}">${ICON}<span><span class="btn__long">Download for </span>${esc(d.label)}</span></a>`,
+    .map(([os, d]) =>
+      d.coming_soon
+        ? // Not a link: there is nothing to download yet. The script still puts it first for a visitor on that system.
+          `<span class="btn btn--outline btn--soon" data-os="${os}" data-soon>${esc(d.label)} <small>coming soon</small></span>`
+        : `<a class="btn btn--outline" data-os="${os}" href="${base}${encodeURIComponent(d.file)}" aria-label="Download Font Fu for ${esc(d.label)}">${ICON}<span><span class="btn__long">Download for </span>${esc(d.label)}</span></a>`,
     )
     .join('\n');
-  return `<div class="downloads" data-downloads>\n${links}\n</div>`;
+  const soon = comingSoon(site).map(([, d]) => esc(d.label));
+  const note = soon.length
+    ? `\n<p class="fine downloads__note">Font Fu for ${listOf(soon)} is waiting for its signature, so that it opens without a warning. <a href="https://github.com/${site.app_repo}/releases">Watch the releases on GitHub</a> to hear when it is out.</p>`
+    : '';
+  return `<div class="downloads" data-downloads>\n${links}${note}\n</div>`;
 }
 
 function headOf(site, page, extra = '') {
@@ -279,7 +290,7 @@ function softwareJsonLd(site, version, published) {
     description: site.pages['index.html'].description,
     url: site.url + '/',
     applicationCategory: 'DesignApplication',
-    operatingSystem: 'Windows, macOS, Linux',
+    operatingSystem: offered(site).map(([, d]) => d.label).join(', '),
     softwareVersion: version,
     datePublished: published.slice(0, 10),
     downloadUrl: site.url + '/downloads/',
@@ -293,8 +304,10 @@ function softwareJsonLd(site, version, published) {
 function downloadsPage(site, meta, sums) {
   const groups = { windows: [], macos: [], linux: [], other: [] };
   const fixed = new Set(Object.values(site.downloads).map((d) => d.file));
+  const soon = new Set(comingSoon(site).map(([os]) => os));
   for (const a of meta.assets) {
     if (isInternal(a.name, site) || fixed.has(a.name)) continue;
+    if (soon.has(systemOf(a.name))) continue; // not offered yet: its files are not listed either
     groups[systemOf(a.name)].push(a);
   }
   const titles = { windows: 'Windows', macos: 'macOS', linux: 'Linux', other: 'Plug-ins and other files' };
@@ -474,8 +487,10 @@ export function lastChange(commit, published) {
 
 // ---------------------------------------------------------------- the build
 
-export async function build({ offline, docs: docsDir } = {}) {
+export async function build({ offline, docs: docsDir, comingSoon: soonSystems } = {}) {
   const site = JSON.parse(await readFile(join(SRC, 'site.json'), 'utf8'));
+  // The tests say which systems are coming soon; otherwise site.json does.
+  if (soonSystems) for (const [os, d] of Object.entries(site.downloads)) d.coming_soon = soonSystems.includes(os);
   const release = await loadRelease(site, offline);
   const { meta } = release;
   const version = String(meta.tag_name ?? '').replace(/^v/, '');
@@ -486,6 +501,7 @@ export async function build({ offline, docs: docsDir } = {}) {
   if (!sumsFile) fail('The latest release has no SHA256SUMS, so its files cannot be checked.');
   const sums = parseSums(sumsFile.toString('utf8'));
   for (const d of Object.values(site.downloads)) {
+    if (d.coming_soon) continue; // no button points at it
     if (!meta.assets.some((a) => a.name === d.file)) fail(`The latest release has no ${d.file}, which the download buttons point at.`);
   }
   const demo = readZip(await need(release, sums, site.assets.demo));

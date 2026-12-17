@@ -41,6 +41,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+      # The hero's picture is the demo of this release at its start, so it is never older than
+      # the demo. If Chrome fails here, the picture kept in src/img/ is deployed instead.
+      - name: Picture of the demo for the hero
+        continue-on-error: true
+        run: node tools/poster.mjs "$(command -v google-chrome)" --dist
+
       - name: Deploy to Cloudflare
         run: npx --yes wrangler@4 deploy
         env:

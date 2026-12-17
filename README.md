@@ -41,6 +41,18 @@ download files. Styles are in `src/css/site.css`.
 Values the build fills in: `{{version}}`, `{{date}}`, `{{downloads}}` (the three
 buttons), `{{repo_url}}`, `{{release_url}}`.
 
+## A system that is not ready yet
+
+A download that should not be offered yet is marked in `src/site.json`:
+
+```
+"macos": { "label": "macOS", "file": "FontFu-macos.dmg", "coming_soon": true }
+```
+
+Its button then says "coming soon" and is not a link, a line under the buttons says why,
+the downloads page lists none of its files, and the release need not carry the file.
+Remove `"coming_soon": true` and push when the signed build is in a release.
+
 ## Run it on your computer
 
 ```
@@ -115,6 +127,11 @@ Cloudflare step is about the token or the account, not the site.
 ## Pictures and fonts
 
 - The logo and icons come from `docs/brand/` of the app repository.
+- The picture in the hero, `src/img/demo-poster.webp`, is a screenshot of the live demo at
+  its start, at the size of the frame (1112 × 695, twice over). The deploy makes it again
+  from the demo of each release (`tools/poster.mjs --dist`); the file kept here is what is
+  shown when that step fails. To make it by hand: `node build.mjs`, then
+  `node tools/poster.mjs <path of chrome>`.
 - The share image `src/img/share.png` is made from `tools/share.html`; the command is
   at the top of that file.
 - The share images of the docs pages are made by the build (`share.mjs`): one picture with

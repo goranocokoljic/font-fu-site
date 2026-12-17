@@ -20,7 +20,9 @@
     document.querySelectorAll('[data-downloads]').forEach(function (group) {
       var mine = group.querySelector('[data-os="' + os + '"]');
       if (!mine) return;
-      mine.classList.add('is-mine', 'btn--solid');
+      mine.classList.add('is-mine');
+      if (mine.hasAttribute('data-soon')) return; // first, but not a button to press
+      mine.classList.add('btn--solid');
       mine.classList.remove('btn--outline');
     });
   }

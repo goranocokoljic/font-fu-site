@@ -4,6 +4,8 @@ The plan for the site repository (`font-fu-site`). The site is built directly fr
 
 Decided 10 and 11 Dec 2026: plain HTML and CSS with no framework; hosted on Cloudflare as static files; installers are downloaded from GitHub; the site is not published before the first signed release; the repository is public.
 
+Added 17 Dec 2026, the day of the first release: the macOS build is not signed yet (the Apple enrolment is open), so macOS is marked `coming_soon` in `src/site.json`: its button is not a link and none of its files is listed. The mark is removed when a release carries a signed and notarised macOS build.
+
 Design: the canvas 'Font Fu — website' (home page and share image).
 
 ## How the site stays current
@@ -56,7 +58,7 @@ Needs: S2; the demo zip (E64.5).
 - [x] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
 - [x] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
-- [ ] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo
+- [x] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo (17 Dec 2026: `tools/poster.mjs`, run by the deploy for each release; it replaced the hand-built picture, which only resembled the app)
 
 The keyboard item, what is done and what waits (15 Dec 2026). The site's side is done: keys pressed in the frame stay in the frame and the page passes none on; 'Back to the page' beside the frame takes the focus; and the page listens for the message below. The item stays open until the demo does its side, because only the demo knows when nothing in it is open. In the app repository, in the demo build only (E64.5), the demo must do this:
 

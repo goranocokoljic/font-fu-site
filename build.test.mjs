@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { BuildError, build, deadLinks, fill, lastChange, markdown, pageHeadings, parseSums, readZip, systemOf } from './build.mjs';
+import { POSTER } from './tools/poster.mjs';
 import { loadShareArt, missingLetters, readPng, shareImage, titleLines, writePng } from './share.mjs';
 
 const SAMPLE = new URL('./sample-release/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
@@ -48,7 +49,7 @@ test('a page changed with its own words or with the release, whichever is later'
 });
 
 test('the sample release builds a whole site', async () => {
-  const r = await build({ offline: SAMPLE });
+  const r = await build({ offline: SAMPLE, comingSoon: [] }); // every system offered
   assert.equal(r.version, '1.0.0');
   const dist = new URL('./dist/', import.meta.url);
   const home = await readFile(new URL('index.html', dist), 'utf8');
@@ -75,6 +76,13 @@ test('the sample release builds a whole site', async () => {
   assert.match(home, /<a [^>]*href="\/demo\/" data-demo-start>/);
   assert.match(home, /<button type="button" data-demo-leave>Back to the page<\/button>/);
   assert.doesNotMatch(home, /<iframe/);
+  // The picture of the hero is the demo itself (tools/poster.mjs), at the size that tool makes.
+  const poster = /<img class="card demo__poster" src="\/img\/demo-poster\.webp" width="(\d+)" height="(\d+)" alt="[^"]+"/.exec(home);
+  assert.ok(poster, 'the hero shows the picture of the demo');
+  assert.deepEqual([Number(poster[1]), Number(poster[2])], [POSTER.width * POSTER.scale, POSTER.height * POSTER.scale]);
+  const webp = await readFile(new URL(POSTER.file, dist));
+  assert.equal(webp.subarray(0, 4).toString('latin1') + webp.subarray(8, 12).toString('latin1'), 'RIFFWEBP');
+  assert.doesNotMatch(home, /coming soon/);
   assert.match(home, /MCP server \(Model Context Protocol\)/);
   const map = await readFile(new URL('sitemap.xml', dist), 'utf8');
   assert.match(map, /fontfu\.app\/docs\/activation\//);
@@ -130,6 +138,29 @@ test('headings without an id get one that the page does not use yet', () => {
   const { html, headings } = pageHeadings('<h1 id="linux">Linux</h1><h2>Linux</h2><h2 class="x">Linux</h2>');
   assert.deepEqual(headings.map((h) => h.id), ['linux-2', 'linux-3']);
   assert.match(html, /<h2 id="linux-3" class="x">/);
+});
+
+test('a system that is coming soon has no download: not on the buttons, not in the list', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'fontfu-site-'));
+  try {
+    await cp(SAMPLE, dir, { recursive: true });
+    await rm(join(dir, 'FontFu-macos.dmg')); // the release need not carry it
+    await build({ offline: dir, comingSoon: ['macos'] });
+    const dist = new URL('./dist/', import.meta.url);
+    const home = await readFile(new URL('index.html', dist), 'utf8');
+    assert.match(home, /<span class="btn btn--outline btn--soon" data-os="macos" data-soon>macOS <small>coming soon<\/small><\/span>/);
+    assert.match(home, /Font Fu for macOS is waiting for its signature/);
+    assert.match(home, /releases\/latest\/download\/FontFu-windows-x64\.exe/);
+    assert.match(home, /releases\/latest\/download\/FontFu-linux-x86_64\.AppImage/);
+    const all = await readFile(new URL('downloads/index.html', dist), 'utf8');
+    for (const page of [home, all]) assert.doesNotMatch(page, /\.dmg/, 'no page links a macOS file');
+    assert.doesNotMatch(all, /<h2>macOS<\/h2>/);
+    assert.match(all, /<h2>Windows<\/h2>/);
+    const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(home)[1]);
+    assert.equal(data.operatingSystem, 'Windows, Linux');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('a release without the demo is not built', async () => {

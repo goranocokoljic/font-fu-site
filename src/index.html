@@ -8,24 +8,9 @@
   <div class="demo" data-demo>
     <p class="demo__bar"><span class="demo__tag">Live demo</span> <span>This is the real app, running in your browser. Go on, click something.</span></p>
     <div class="demo__frame">
-      <!-- The picture shown until the demo starts, and on phones. Built in HTML so it stays sharp. -->
-      <div class="card app demo__poster" aria-hidden="true">
-        <div class="app__side">
-          <div><div class="side-label">Library</div><div class="side-row is-on">All fonts</div><div class="side-row">Favorites</div><div class="side-row">Active</div><div class="side-row">Recently added</div></div>
-          <div><div class="side-label">Collections</div><div class="side-row">Editorial</div><div class="side-row">Brand work</div><div class="side-row">Posters</div></div>
-          <div><div class="side-label">Sources</div><div class="side-row">System fonts</div><div class="side-row">Studio library</div></div>
-        </div>
-        <div class="app__main">
-          <div class="bar"><div class="search">Search fonts</div><div class="seg"><span class="is-on">List</span><span>Grid</span><span>Table</span><span>Waterfall</span><span>Layout</span></div></div>
-          <div class="bar bar--soft"><span>Filters</span><span class="chip">Serif</span><span class="chip">Serbian (Latin)</span></div>
-          <div class="frow"><div class="frow__meta"><span class="dot dot--on"></span><b>Fraunces</b><span>Serif · Variable</span></div><div class="frow__text f-fraunces">Sphinx of black quartz, judge my vow</div></div>
-          <div class="frow"><div class="frow__meta"><span class="dot dot--session"></span><b>Space Grotesk</b><span>Sans · Variable</span></div><div class="frow__text f-grotesk">Sphinx of black quartz, judge my vow</div></div>
-          <div class="frow"><div class="frow__meta"><span class="dot"></span><b>Cormorant</b><span>Serif · Variable</span></div><div class="frow__text f-cormorant">Sphinx of black quartz, judge my vow</div></div>
-          <div class="frow"><div class="frow__meta"><span class="dot dot--on"></span><b>Bricolage Grotesque</b><span>Sans · Variable</span></div><div class="frow__text f-bricolage">Sphinx of black quartz, judge my vow</div></div>
-          <div class="frow"><div class="frow__meta"><span class="dot"></span><b>Inter</b><span>Sans · Variable</span></div><div class="frow__text f-inter">Sphinx of black quartz, judge my vow</div></div>
-          <div class="frow"><div class="frow__meta"><span class="dot"></span><b>JetBrains Mono</b><span>Mono · Variable</span></div><div class="frow__text f-mono" style="font-size: 26px">Sphinx of black quartz, judge my vow</div></div>
-        </div>
-      </div>
+      <!-- The picture shown until the demo starts, and on phones: the demo itself at its start,
+           made by tools/poster.mjs. Its size is the frame's, twice over. -->
+      <img class="card demo__poster" src="/img/demo-poster.webp" width="2224" height="1390" alt="The Font Fu window: the library in a sidebar, and a list of font families, each line set in its own typeface." fetchpriority="high">
       <a class="btn btn--solid demo__start" href="/demo/" data-demo-start>Start the live demo</a>
     </div>
     <p class="demo__tools"><button type="button" data-demo-leave>Back to the page</button> <a href="/demo/" target="_blank" rel="noopener">Open in a new tab</a> <a href="#" data-demo-reset>Reset</a></p>

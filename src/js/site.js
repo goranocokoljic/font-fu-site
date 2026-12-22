@@ -1,5 +1,5 @@
 // The only script of the site. Everything works without it; it adds three comforts:
-// the visitor's own system first among the download buttons, the live demo on a click,
+// the visitor's own system first among the download buttons, the live demo in a window,
 // and the name filter on the licence page.
 (function () {
   'use strict';
@@ -27,41 +27,43 @@
     });
   }
 
-  // --- the live demo: nothing of it is requested before the click. Without this script the
-  // start button is a plain link to /demo/.
-  // The demo hears its keyboard shortcuts only while the focus is inside its frame: keys
-  // pressed there stay there, and this page passes none on. The focus comes back to the page
-  // with 'Back to the page', or when the demo asks for it (Esc at its top level; PLAN.md, S3).
+  // --- the live demo: nothing of it is requested before the click. Without this script, or in
+  // a browser without <dialog>, the start button is a plain link to /demo/.
+  // The demo opens in a window over the page, as large as the browser allows, so the app has
+  // the room of a real window. Its frame exists only while the window is open: closing the
+  // window stops the demo, and the next start is a fresh one.
+  // The demo hears its keyboard shortcuts while the focus is inside its frame: keys pressed
+  // there stay there, Esc included. 'Close' closes the window; so does Esc once the focus is
+  // on the window's own bar, where the demo sends it when it has nothing left to close
+  // (Esc at its top level; PLAN.md, S3).
   var demo = document.querySelector('[data-demo]');
-  if (demo) {
-    var frame = demo.querySelector('.demo__frame');
+  var win = demo && demo.querySelector('[data-demo-window]');
+  if (win && typeof win.showModal === 'function') {
+    var app = win.querySelector('[data-demo-app]');
     var start = demo.querySelector('[data-demo-start]');
+    var leave = win.querySelector('[data-demo-leave]');
     var load = function () {
-      var old = frame.querySelector('iframe');
-      if (old) old.remove();
+      app.textContent = '';
       var f = document.createElement('iframe');
       f.src = '/demo/';
       f.title = 'Font Fu, live demo';
-      f.loading = 'eager';
-      frame.appendChild(f);
-      demo.classList.add('is-live');
+      app.appendChild(f);
       f.focus();
     };
     if (start) start.addEventListener('click', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as for any link
       e.preventDefault();
+      win.showModal();
       load();
     });
-    var leave = demo.querySelector('[data-demo-leave]');
-    if (leave) {
-      leave.addEventListener('click', function () { leave.focus(); }); // Safari does not focus a clicked button
-      window.addEventListener('message', function (e) {
-        var f = frame.querySelector('iframe');
-        if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
-        if (e.data && e.data.type === 'fontfu-demo:leave') leave.focus();
-      });
-    }
-    var reset = demo.querySelector('[data-demo-reset]');
+    leave.addEventListener('click', function () { win.close(); });
+    win.addEventListener('close', function () { app.textContent = ''; }); // also after Esc
+    window.addEventListener('message', function (e) {
+      var f = app.querySelector('iframe');
+      if (!f || e.source !== f.contentWindow || e.origin !== location.origin) return;
+      if (e.data && e.data.type === 'fontfu-demo:leave') leave.focus();
+    });
+    var reset = win.querySelector('[data-demo-reset]');
     if (reset) reset.addEventListener('click', function (e) { e.preventDefault(); load(); });
   }
 

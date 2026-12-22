@@ -75,7 +75,10 @@ test('the sample release builds a whole site', async () => {
   }
   // The demo's start is a link, so it works without scripts; the script needs the other two.
   assert.match(home, /<a [^>]*href="\/demo\/" data-demo-start>/);
-  assert.match(home, /<button type="button" data-demo-leave>Back to the page<\/button>/);
+  // The demo opens in a window over the page; the window is empty until then.
+  assert.match(home, /<dialog class="demo-window" data-demo-window aria-label="Font Fu, live demo">/);
+  assert.match(home, /<button type="button" class="demo-window__close" data-demo-leave>Close /);
+  assert.match(home, /<div class="demo-window__app" data-demo-app><\/div>/);
   assert.doesNotMatch(home, /<iframe/);
   // The picture of the hero is the demo itself (tools/poster.mjs), at the size that tool makes.
   const poster = /<img class="card demo__poster" src="\/img\/demo-poster\.webp" width="(\d+)" height="(\d+)" alt="[^"]+"/.exec(home);

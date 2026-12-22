@@ -92,20 +92,24 @@ h1, h2, h3, p { margin: 0; }
 .demo__tag::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #d48bc4; }
 .demo__frame { position: relative; }
 .demo__poster { display: block; width: 100%; height: auto; }
-.demo__frame iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 24px 60px -32px rgba(23, 21, 26, 0.28); background: var(--white); }
 .demo__start { position: absolute; inset: 0; margin: auto; height: 56px; width: max-content; box-shadow: 0 12px 30px -10px rgba(23, 21, 26, 0.5); }
-.demo__tools { display: none; justify-content: center; gap: 20px; font-size: 14px; }
-.demo__tools button { padding: 0; border: 0; background: none; font: inherit; color: var(--purple-text); text-decoration: underline; cursor: pointer; }
-.demo__tools button:hover { color: var(--purple-ink); }
-.demo.is-live .demo__tools { display: flex; visibility: visible; }
-.demo.is-live .demo__poster, .demo.is-live .demo__start { display: none; }
+/* The demo's window, over the page. The page behind it does not scroll while it is open. */
+.demo-window { width: min(1680px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 32px); max-height: none; margin: auto; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--white); color: var(--ink); box-shadow: 0 40px 120px -20px rgba(23, 21, 26, 0.6); }
+.demo-window[open] { display: flex; flex-direction: column; }
+.demo-window::backdrop { background: rgba(23, 21, 26, 0.62); }
+html:has(.demo-window[open]) { overflow: hidden; }
+.demo-window__bar { flex: none; display: flex; align-items: center; gap: 18px; min-height: 52px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); background: var(--paper); font-size: 14px; }
+.demo-window__note { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
+.demo-window__close { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 14px/1 var(--sans); cursor: pointer; }
+.demo-window__close:hover { background: #2c2831; }
+.demo-window__close span { font-size: 18px; line-height: 1; }
+.demo-window__app { flex: 1; min-height: 0; }
+.demo-window__app iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--white); }
 .no-demo .demo__start, .no-demo .demo__bar { display: none; }
-/* Where the demo can start, the picture has the demo's shape and the line under it has its
-   place already, so that the page does not move at the start. */
+/* Where the demo can start, the picture has the demo's shape. */
 @media (min-width: 900px) {
   .demo__frame { aspect-ratio: 16 / 10; }
   .demo__poster { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: top left; }
-  .demo__tools { display: flex; visibility: hidden; }
 }
 @media (max-width: 899px), (hover: none) { .demo__start, .demo__bar span:last-child { display: none; } }
 

@@ -13,7 +13,18 @@
       <img class="card demo__poster" src="/img/demo-poster.webp" width="2224" height="1390" alt="The Font Fu window: the library in a sidebar, and a list of font families, each line set in its own typeface." fetchpriority="high">
       <a class="btn btn--solid demo__start" href="/demo/" data-demo-start>Start the live demo</a>
     </div>
-    <p class="demo__tools"><button type="button" data-demo-leave>Back to the page</button> <a href="/demo/" target="_blank" rel="noopener">Open in a new tab</a> <a href="#" data-demo-reset>Reset</a></p>
+    <!-- The demo opens in a window over the page, as large as the browser allows: the app
+         then has the room of a real window and needs no scrollbars of its own. -->
+    <dialog class="demo-window" data-demo-window aria-label="Font Fu, live demo">
+      <div class="demo-window__bar">
+        <span class="demo__tag">Live demo</span>
+        <span class="demo-window__note">The real app, running in your browser. Nothing you do here leaves it.</span>
+        <a href="#" data-demo-reset>Reset</a>
+        <a href="/demo/" target="_blank" rel="noopener">Open in a new tab</a>
+        <button type="button" class="demo-window__close" data-demo-leave>Close <span aria-hidden="true">×</span></button>
+      </div>
+      <div class="demo-window__app" data-demo-app></div>
+    </dialog>
   </div>
 </section>
 

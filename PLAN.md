@@ -56,13 +56,13 @@ Needs: S1; the fixed download addresses (E64.2).
 
 Needs: S2; the demo zip (E64.5).
 
-- [x] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click loads `/demo/` in an iframe of the same origin in that frame; nothing of the demo is requested before the click
-- [x] the frame keeps the app's shape (16:10) and never moves the page when the demo starts; 'Open in a new tab' and a 'Reset' are beside it
+- [x] the hero shows a still picture of the app in a frame with the label 'Live demo' and one button. A click opens a window over the page, as large as the browser allows, and loads `/demo/` there in an iframe of the same origin; nothing of the demo is requested before the click (22 Dec 2026: it first opened inside the picture's frame, where the app was too small and showed scrollbars of its own)
+- [x] the picture keeps the app's shape (16:10) and the page does not move or scroll while the demo's window is open; 'Reset', 'Open in a new tab' and 'Close' are in the window's bar. Closing the window stops the demo
 - [x] under 900 px of width, and on a touch device, the frame shows the picture and a short loop or nothing more: the app is a desktop app and is not offered on a phone
 - [ ] keyboard shortcuts of the demo work only while the focus is inside the frame; Esc at the demo's top level gives the focus back to the page
 - [x] `/demo/` carries `noindex` and is left out of the sitemap; the picture is made from the demo itself by a script, so that it is never older than the demo (17 Dec 2026: `tools/poster.mjs`, run by the deploy for each release; it replaced the hand-built picture, which only resembled the app)
 
-The keyboard item, what is done and what waits (15 Dec 2026). The site's side is done: keys pressed in the frame stay in the frame and the page passes none on; 'Back to the page' beside the frame takes the focus; and the page listens for the message below. The item stays open until the demo does its side, because only the demo knows when nothing in it is open. In the app repository, in the demo build only (E64.5), the demo must do this:
+The keyboard item, what is done and what waits (15 Dec 2026). The site's side is done: keys pressed in the frame stay in the frame and the page passes none on; 'Close' in the bar of the demo's window takes the focus; and the page listens for the message below. The item stays open until the demo does its side, because only the demo knows when nothing in it is open. In the app repository, in the demo build only (E64.5), the demo must do this:
 
 1. Listen for `keydown` on its own `window`, in the bubble phase, so that every panel, menu, dialog and field sees the key first.
 2. Act only when all of this is true: the key is `Escape` with no modifier; `event.defaultPrevented` is false; `event.isComposing` is false; no dialog, sheet, menu, panel, page over the list or drag was open when the key went down; the focus is not in a text field. An Esc that closes or empties something does only that; the next Esc leaves.
@@ -71,7 +71,7 @@ The keyboard item, what is done and what waits (15 Dec 2026). The site's side is
 5. Add its shortcut listeners to its own `window` or `document` only, never to `window.parent` or `window.top`, and not take the focus by itself after it has sent the message.
 6. Let Tab go out of the frame after its last control and Shift+Tab before its first one, when no dialog is open.
 
-The page answers the message by putting the focus on 'Back to the page'. It takes the message only from the demo's own frame and its own address. When a release has this demo: check it in a browser, add 'Press Esc to leave the demo' to the line above the frame, and tick the item.
+The page answers the message by putting the focus on 'Close' in the window's bar, from where Esc closes the window. It takes the message only from the demo's own frame and its own address. When a release has this demo: check it in a browser, add 'Esc twice closes the demo' to the window's bar, and tick the item.
 
 ### S4. Docs, Licences, Privacy and the page for a missing address
 

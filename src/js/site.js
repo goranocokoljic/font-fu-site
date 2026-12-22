@@ -56,7 +56,29 @@
       win.showModal();
       load();
     });
-    leave.addEventListener('click', function () { win.close(); });
+    // Closing: the window goes out (site.css) and is closed when that has ended. With no
+    // motion asked for, or if the end is never reported, it closes at once or after a moment.
+    var closing = false;
+    var shut = function () {
+      if (!win.open || closing) return;
+      var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (still) { win.close(); return; }
+      closing = true;
+      win.classList.add('is-closing');
+      var timer;
+      var done = function () {
+        win.removeEventListener('animationend', ended);
+        clearTimeout(timer);
+        win.classList.remove('is-closing');
+        closing = false;
+        win.close();
+      };
+      var ended = function (e) { if (e.target === win) done(); };
+      win.addEventListener('animationend', ended);
+      timer = setTimeout(done, 400);
+    };
+    leave.addEventListener('click', shut);
+    win.addEventListener('cancel', function (e) { e.preventDefault(); shut(); }); // Esc on the window's bar
     win.addEventListener('close', function () { app.textContent = ''; }); // also after Esc
     window.addEventListener('message', function (e) {
       var f = app.querySelector('iframe');

@@ -109,7 +109,11 @@ h1, h2, h3, p { margin: 0; }
   .demo-window.is-closing { animation: demo-window-out 0.16s ease-in forwards; }
   .demo-window.is-closing::backdrop { animation: demo-shade-out 0.16s ease-in forwards; }
 }
+/* While the window is open the page is held still, so its scrollbar goes. The page keeps
+   the scrollbar's width as space at the right (site.js measures it), or every line would
+   jump sideways behind the window and jump back at the close. */
 html:has(.demo-window[open]) { overflow: hidden; }
+html:has(.demo-window[open]) body { padding-right: var(--scrollbar-width, 0px); }
 .demo-window__bar { flex: none; display: flex; align-items: center; gap: 18px; min-height: 52px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); background: var(--paper); font-size: 14px; }
 .demo-window__note { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }
 .demo-window__close { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--paper); font: 600 14px/1 var(--sans); cursor: pointer; }

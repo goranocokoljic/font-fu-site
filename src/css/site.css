@@ -97,6 +97,18 @@ h1, h2, h3, p { margin: 0; }
 .demo-window { width: min(1680px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 32px); max-height: none; margin: auto; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--white); color: var(--ink); box-shadow: 0 40px 120px -20px rgba(23, 21, 26, 0.6); }
 .demo-window[open] { display: flex; flex-direction: column; }
 .demo-window::backdrop { background: rgba(23, 21, 26, 0.62); }
+/* The window comes up from just below its place and goes back the same way; the dark behind
+   it fades. Short, and not at all for a visitor who asked for less motion. */
+@keyframes demo-window-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
+@keyframes demo-window-out { to { opacity: 0; transform: translateY(6px) scale(0.99); } }
+@keyframes demo-shade-in { from { opacity: 0; } }
+@keyframes demo-shade-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .demo-window[open] { animation: demo-window-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .demo-window[open]::backdrop { animation: demo-shade-in 0.22s ease-out; }
+  .demo-window.is-closing { animation: demo-window-out 0.16s ease-in forwards; }
+  .demo-window.is-closing::backdrop { animation: demo-shade-out 0.16s ease-in forwards; }
+}
 html:has(.demo-window[open]) { overflow: hidden; }
 .demo-window__bar { flex: none; display: flex; align-items: center; gap: 18px; min-height: 52px; padding: 0 10px 0 14px; border-bottom: 1px solid var(--line); background: var(--paper); font-size: 14px; }
 .demo-window__note { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); }

@@ -53,6 +53,10 @@
     if (start) start.addEventListener('click', function (e) {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return; // a new tab or window, as for any link
       e.preventDefault();
+      // The width of the page's scrollbar, before it goes: site.css keeps that much space
+      // at the right while the window is open, so that nothing on the page moves.
+      var bar = window.innerWidth - document.documentElement.clientWidth;
+      document.documentElement.style.setProperty('--scrollbar-width', (bar > 0 ? bar : 0) + 'px');
       win.showModal();
       load();
     });
